@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Building a Lean-Backed Verifier for Bounded Mathematical Answers - Stanley Ngugi</title>
+    <meta name="description" content="A verifier that turns bounded mathematical specifications and candidate answers into Lean programs, checks the complete finite domain, and records the scope and outcome of each verdict.">
+    <meta name="author" content="Stanley Ngugi">
+    <meta property="og:title" content="Building a Lean-Backed Verifier for Bounded Mathematical Answers">
+    <meta property="og:description" content="A verifier that turns bounded mathematical specifications and candidate answers into Lean programs, checks the complete finite domain, and records the scope and outcome of each verdict.">
+    <meta property="og:type" content="article">
+    <meta property="og:url" content="https://stanleyngugi.netlify.app/posts/mathcheck-engine">
+    <meta property="og:image" content="https://stanleyngugi.netlify.app/og-image.png">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="citation_title" content="Building a Lean-Backed Verifier for Bounded Mathematical Answers">
+    <meta name="citation_author" content="Ngugi, Stanley">
+    <meta name="citation_publication_date" content="2026-09-12">
+    <meta name="citation_online_date" content="2026-09-12">
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+    <meta name="color-scheme" content="light dark">
+    <script>try { var t = localStorage.getItem('theme'); if (t) document.documentElement.setAttribute('data-theme', t); } catch (e) {}</script>
+    <link rel="preload" href="/assets/fonts/source-serif-4.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="/styles.css">
+<link rel="canonical" href="https://stanleyngugi.netlify.app/posts/mathcheck-engine">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "Article", "headline": "Building a Lean-Backed Verifier for Bounded Mathematical Answers", "description": "A verifier that turns bounded mathematical specifications and candidate answers into Lean programs, checks the complete finite domain, and records the scope and outcome of each verdict.", "@id": "https://stanleyngugi.netlify.app/posts/mathcheck-engine#article", "author": {"@type": "Person", "@id": "https://stanleyngugi.netlify.app/#person", "name": "Stanley Ngugi", "url": "https://stanleyngugi.netlify.app/", "sameAs": ["https://github.com/stanleyngugi"]}, "datePublished": "2026-09-12", "url": "https://stanleyngugi.netlify.app/posts/mathcheck-engine", "mainEntityOfPage": "https://stanleyngugi.netlify.app/posts/mathcheck-engine", "dateModified": "2026-10-17"}</script>
+</head>
+<body>
+    <div class="container">
+        <header class="site-header">
+            <a href="/" class="home-link">Stanley Ngugi</a>
+            <button type="button" class="theme-btn" aria-label="Switch between light and dark"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg></button>
+        </header>
+
+        <main>
+            <article class="prose cfg-article mathcheck-article">
+<header class="article-header"><h1>Building a Lean-Backed Verifier for Bounded Mathematical Answers</h1>
+<div class="entry-date">By <a href="/" rel="author">Stanley Ngugi</a>, 16 min read. <a href="https://github.com/stanleyngugi/mathcheck-engine">Code</a></div>
+</header>
+<p>The MathCheck Engine can check the correctness of a submitted answer against a finite specification. It does this by generating a Lean proposition and checking it using <code>native_decide</code>, under the trust assumptions of native Lean execution.</p>
+<p>For instance, given the question "How many integers between 1 and 99 (inclusive) are divisible by 3?", how might an auto-grader determine if a submitted answer, say 33, is correct?</p>
+<p>One way would be to compare the answer to a hard-coded correct value, also 33 in this case. This, however, requires one to know the answer ahead of time, and has some other downsides.</p>
+<p>Another, more flexible way would be to write a specification for a correct answer - in this case, perhaps, "A correct answer is one which counts the number of elements in the interval that are 0 modulo 3". Then, a checker can be written to check answers against this specification.</p>
+<p>MathCheck Engine provides a few interfaces (for exact evaluation, sum/count within bounds, minimum value and complete relations between pairs of integers), which take in a specification from the user, as well as the data to be checked (in this case, provided by an LLM), and use Lean to verify the proposition that the data is a correct answer against the specification.</p>
+<p>Here are some of the interesting ideas involved in implementing this approach.</p>
+<details class="article-contents"><summary>In this article</summary><nav aria-label="Article contents"><ul><li><a href="#instead-of-specifying-what-the-answer-should-be-specify-a-property-the-answer-must-satisfy">Instead of specifying what the answer should be, specify a property the answer must satisfy</a></li>
+<li><a href="#feasible-is-not-necessarily-least">Feasible is not necessarily least</a></li>
+<li><a href="#follow-the-spec-and-check-it-in-lean">Follow the spec and check it in Lean</a></li>
+<li><a href="#valid-but-not-the-whole-relation">Valid, but not the whole relation</a></li>
+<li><a href="#operational-failure-with-a-large-answer">Operational failure with a large answer</a></li>
+<li><a href="#why-not-do-this-in-python">Why not do this in python?</a></li>
+<li><a href="#distinguishing-mathematical-and-operational-failure">Distinguishing mathematical and operational failure</a></li>
+<li><a href="#supported-contracts-and-checks">Supported contracts and checks</a></li>
+<li><a href="#why-this-engine-is-useful-in-a-nutshell">Why this Engine is useful (in a nutshell)</a></li></ul></nav></details>
+<h2 id="instead-of-specifying-what-the-answer-should-be-specify-a-property-the-answer-must-satisfy">Instead of specifying what the answer should be, specify a property the answer must satisfy</h2>
+<p>Here's how the above question would be encoded for MathCheck Engine:</p>
+<pre class="python"><code>from lean_kernel_verifier.specification import ProblemSpec
+
+spec = ProblemSpec(kind=&quot;count&quot;, expression=&quot;x%3 == 0&quot;, start=1, stop=100)</code></pre>
+<p>Note that intervals are half-open, so this denotes the interval [1, 100). The answer a will be accepted if and only if</p>
+<div class="math-display" tabindex="0" role="region" aria-label="Scrollable mathematical formula"><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>a</mi><mo>=</mo><mrow><mo stretchy="true" form="prefix">|</mo><mo stretchy="false" form="prefix">{</mo><mi>x</mi><mo>∈</mo><mi>ℤ</mi><mo>:</mo><mn>1</mn><mo>≤</mo><mi>x</mi><mo>&lt;</mo><mn>100</mn><mo>∧</mo><mi>x</mi><mrow><mspace width="0.222em"></mspace><mo>mod</mo><mspace width="0.222em"></mspace><mn>3</mn></mrow><mo>=</mo><mn>0</mn><mo stretchy="false" form="postfix">}</mo><mo stretchy="true" form="postfix">|</mo></mrow><mo>,</mo></mrow><annotation encoding="application/x-tex">
+a = |\{x \in \mathbb{Z} : 1 \le x &lt; 100 \land x \bmod 3 = 0\}|,
+</annotation></semantics></math></div>
+<p>which is exactly the number of multiples of 3 in the given interval. Crucially, notice that spec does not contain any information about what the expected answer should be - only a description of what a correct answer should look like. The checker will enumerate this entire domain to verify the answer.</p>
+<p>But is it really without an answer key? Is it really without computation? Is it really without supervision? In fact, in this case, to check the answer, it does roughly the same amount of work as it would to compute the answer in the first place. And when it comes to choosing the correct rule and bounds, this is certainly supervised! So in a way, it’s almost the same, but the thing that must be trusted has changed from the answer to the specification.</p>
+<p>There are more interesting use cases for this approach, though, when checking the answer is more interesting than just checking it against some scalar.</p>
+<h2 id="feasible-is-not-necessarily-least">Feasible is not necessarily least</h2>
+<p>Let’s try another task:</p>
+<p>Find the least number in the range [0, 100) that satisfies x≡3(mod 7) and x≡2(mod 5).</p>
+<p>In this case, there are three numbers that satisfy the congruences, 17, 52 and 87. Simply checking that the congruences are satisfied by the answer is not sufficient. Where did the new information come in? It came in from the word “least”. To check that some number a is the correct answer, one must show that</p>
+<div class="math-display" tabindex="0" role="region" aria-label="Scrollable mathematical formula"><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>0</mn><mo>≤</mo><mi>a</mi><mo>&lt;</mo><mn>100</mn><mo>∧</mo><mi>P</mi><mrow><mo stretchy="true" form="prefix">(</mo><mi>a</mi><mo stretchy="true" form="postfix">)</mo></mrow><mo>∧</mo><mo>∀</mo><mi>x</mi><mo>∈</mo><mi>ℤ</mi><mo>∩</mo><mo stretchy="false" form="prefix">[</mo><mn>0</mn><mo>,</mo><mn>100</mn><mo stretchy="false" form="postfix">)</mo><mo>,</mo><mspace width="0.278em"></mspace><mi>x</mi><mo>&lt;</mo><mi>a</mi><mo>⇒</mo><mo>¬</mo><mi>P</mi><mrow><mo stretchy="true" form="prefix">(</mo><mi>x</mi><mo stretchy="true" form="postfix">)</mo></mrow><mi>.</mi></mrow><annotation encoding="application/x-tex">
+0 \le a &lt; 100 \land P(a) \land
+\forall x \in \mathbb{Z} \cap [0,100),\; x&lt;a \Rightarrow \neg P(x).
+</annotation></semantics></math></div>
+<p>where P(x) is the proposition that x satisfies the congruences. All three of these clauses are checked by the minimum contract in the Engine, which one would use to specify this problem as follows:</p>
+<pre class="python"><code>spec = ProblemSpec(&quot;minimum&quot;, &quot;x%7 == 3 and x%5 == 2&quot;, 0, 100)</code></pre>
+<p>If a backend is healthy, it should accept 17 as an answer to this problem but reject 52, since 17 is a smaller satisfying value. It should also reject values outside of the specified range, for mathematical reasons, not because the runtime has seen an example like this before.</p>
+<p>Note that the finiteness of the range is part of the problem statement; it’s not an arbitrary choice. It’s true that the problem would be different if the range were not bounded, and in that case it would be up to the problem statement to show that the range is bounded. Simply putting a bound in to make the problem easier changes the question.</p>
+<p>Another thing to note is that if the problem were specified with a predicate P(x) that was never satisfied, then there would be no integer that could be a successful submission, with the current specification.</p>
+<h2 id="follow-the-spec-and-check-it-in-lean">Follow the spec and check it in Lean</h2>
+<pre class="mermaid">flowchart TD
+    S[&quot;Caller-owned specification&quot;] --&gt; T[&quot;Restricted translation and template&quot;]
+    A[&quot;Submitted answer data&quot;] --&gt; V[&quot;Candidate validation&quot;]
+    V --&gt; T
+    T --&gt; L[&quot;Configured Lean check&quot;]
+    L --&gt; R[&quot;Scoped verdict and diagnostics&quot;]</pre>
+<p>The structured path enforces a separation of concerns.</p>
+<p>The model can’t, for example, replace the predicate, tweak the bounds, or pass an easier problem to the theorem prover, because the APIs are structured to generate the corresponding Lean source.</p>
+<p>Moreover, while the Lean API does use Python’s expression parser, it only translates a restricted set of syntax trees into Lean code – there is no arbitrary eval-ing. It supports integer literals, declared variables, most arithmetic and comparison operations, and Boolean connectives, but it will raise an error if it encounters a function call, import, attribute, arbitrary identifier, or float, for instance. Division and modulo by a non-literal are also disallowed, to prevent division by zero (but division/modulo by a positive literal is allowed).</p>
+<p>For the earlier count problem, <code>compile_answer_check</code> generates the following checking core (with added whitespace for legibility). The <a href="https://github.com/stanleyngugi/mathcheck-engine/blob/main/examples/generated_count.lean">complete file</a>, including a template with common options and definitions for arithmetic, can be found there.</p>
+<pre class="lean"><code>def problem_spec (ans : Nat) : Bool := decide (
+  ((List.range 99).filter (fun i =&gt;
+    let x := i + 1;
+    decide ((((Int.ofNat x) % (3 : Int)) = (0 : Int)))
+  )).length = ans
+)
+
+def f (_n : Nat) : Nat := if problem_spec 33 then 1 else 0
+
+def expected : Array Nat := #[1]
+
+theorem verify :
+  (Array.range expected.size).all (fun n =&gt; f n == expected[n]!) = true := by
+  native_decide</code></pre>
+<p>In Lean, Nat is the type of nonnegative integers, Int is the type of signed integers, and Bool is the type of computable booleans. decide is a function that takes a decidable proposition and tests it. In English, the above code says</p>
+<p>Construct the list of integers from 0 to 98 (inclusive), add 1 to each element (to get the desired range of 1 to 99),</p>
+<p>filter for those which satisfy the given predicate, get the length of the list, and compare it to the answer.</p>
+<p>Define f to return 1 if and only if the candidate answer 33 passes the check from 2.</p>
+<p>Require that f returns 1 via a theorem statement, and prove this theorem by evaluating the underlying decidable proposition with native_decide .</p>
+<p>Some of the time you will see an array like <code>#[1]</code> in a template. This is just a way to mark that a template was successfully used. The answer 33 isn't stored in the shared template; it is inserted into the generated check for this submission. The same template is used to check any scalar or pair contract answer. When checking a finite sequence, the same template is still used, but it's used slightly differently and you need to provide the observations.</p>
+<p>You can inspect the source for these without installing lean by importing the relevant function:</p>
+<pre class="python"><code>from lean_kernel_verifier.specification import compile_answer_check
+
+print(compile_answer_check(ProblemSpec(&quot;count&quot;, &quot;x%3 == 0&quot;, 1, 100), 33))</code></pre>
+<p>To execute them, you'll need to configure a runner. Follow the <a href="https://github.com/stanleyngugi/mathcheck-engine/blob/main/README.md#opt-in-linux-isolation">isolated-runner instructions</a>, then set the <code>LEAN_BIN</code> env var to point to the installed <code>lean-isolated</code> launcher:</p>
+<pre class="python"><code>import os
+from lean_kernel_verifier.runner.checker_runner import CheckerRunConfig, LeanCheckerRunner
+from lean_kernel_verifier.specification import verify_answer
+
+runner = LeanCheckerRunner(CheckerRunConfig(
+    lean_executable=os.environ[&quot;LEAN_BIN&quot;],
+    required_lean_version=(4, 23, 0),
+    timeout_seconds=210,
+))
+try:
+    result = verify_answer(ProblemSpec(&quot;count&quot;, &quot;x%3 == 0&quot;, 1, 100), 33, runner)
+    print(result.status, result.scope)
+finally:
+    runner.close()</code></pre>
+<p>The result object contains all the information you need: the candidate answer, the problem specification digest, the verification status and scope, whether you should trust the statement, and diagnostics from the checker. If execution of the answer checker fails for some reason, inspect the status field for more information.</p>
+<h2 id="valid-but-not-the-whole-relation">Valid, but not the whole relation</h2>
+<p>For another task, consider the relation</p>
+<pre class="text"><code>x &lt; y and x + y = 4</code></pre>
+<p>whose full answer over the domain [0, 5) x [0, 5) is [(0, 4), (1, 3)]. If you provide the pair (0, 4) as your answer, note that it satisfies the relation but it's not the whole answer. How do you check this?</p>
+<pre class="python"><code>from lean_kernel_verifier.certificates import PairCountSpec, PairCertificate
+
+spec = PairCountSpec(&quot;x &lt; y and x+y == 4&quot;, 0, 5, 0, 5)
+certificate = PairCertificate(((0, 4), (1, 3)), answer=2)</code></pre>
+<p>When you call <code>verify_pair_certificate(spec, certificate, runner)</code>, Lean will construct the full answer (in lexicographic domain order) and check that it exactly matches the list you provided, and that your provided answer matches the length of the list.</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Scrollable data table"><table>
+<thead>
+<tr class="header">
+<th>Submission</th>
+<th>Why it fails or succeeds</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Both pairs, count 2</td>
+<td>Complete relation and correct cardinality</td>
+</tr>
+<tr class="even">
+<td>Only <code>(0, 4)</code>, count 1</td>
+<td>Valid witness, incomplete relation</td>
+</tr>
+<tr class="odd">
+<td>Both pairs, count 1</td>
+<td>Complete relation, wrong cardinality</td>
+</tr>
+<tr class="even">
+<td>A list containing <code>(2, 2)</code></td>
+<td>Contains a pair that does not satisfy the relation</td>
+</tr>
+<tr class="odd">
+<td>A list that is unsorted or contains repeated pairs</td>
+<td>Violates the required sorted, duplicate-free format</td>
+</tr>
+</tbody>
+</table></div>
+<p>Here ‘certificate’ means the entirety of the data of the answer, not necessarily something that is shorter or is verified with an algorithm that’s faster than one that simply re-computes the answer.</p>
+<p>The actual check establishes that every listed pair satisfies the criteria and that no valid pair is omitted, by checking the lists are equal.</p>
+<h2 id="operational-failure-with-a-large-answer">Operational failure with a large answer</h2>
+<p>When the answers become large, it becomes a problem to represent the lists of pairs directly in the source representation in the form of a large Lean list. Although the domain size is bounded in this problem, it is still expensive to construct and elaborate such a representation.</p>
+<p>The original sweep of this problem (which includes a sweep of sums, counts and pairs at different domain sizes, with 2 repetitions and both positive and negative controls, for a total of 48 trials) failed to complete all control trials. In particular, the four trials corresponding to the largest pair size timed out, and the other 44 controls completed.</p>
+<p>The problem was addressed by changing the data representation. Pairs are now serialized in the form of bounded decimal numbers, for example:</p>
+<pre class="text"><code>0,4;1,3</code></pre>
+<p>There is a Lean function that can interpret this representation as a list of pairs (returning an option type). The actual acceptance condition is now that the data is valid (i.e., its interpretation is not <code>none</code>), the interpreted data is equal to the correct relation (computed independently) and that the cardinality is correct (to avoid an issue where the interpretation could silently fail and produce an empty list).</p>
+<p>The <a href="https://github.com/stanleyngugi/mathcheck-engine/blob/main/evaluation_records/public_v1_computational_sweep_fixed.jsonl">revised set of trials</a> completes all 48 control trials as expected without operational failure. The <a href="https://github.com/stanleyngugi/mathcheck-engine/blob/main/evaluation_records/public_v1_computational_sweep.jsonl">original set of trials</a>, with the four timeout failures, can be seen there.</p>
+<p>These are only historical, not a validation run for 0.3.3, and not under control for speedup, but the records will serve to show that the controls that previously failed do complete with the representation revised in this commit. Also note that repetitions are not under control for operating system cache effects.</p>
+<p>The importance of representation for even bounded mathematical computation.</p>
+<h2 id="why-not-do-this-in-python">Why not do this in python?</h2>
+<p>All of the acceptance relations currently used could be done in python (exhaustive counts, leastness, complete list equality, etc…) so why would it be necessary to use Lean to remove the answer key?</p>
+<p>Short answer: Because it’s cool! Longer answer: Lean provides a formal language and framework for proving that what the checker does, does what it should. This doesn’t mean that what’s done here is better or even as good as it could be done in, say, python.</p>
+<p>Another longer answer: one could write a proof checker or solver in python (or indeed any turing-complete language). Even better, one can (at least for a subset of python) formally verify that a python program meets contracts (see for example, <a href="https://www.pm.inf.ethz.ch/research/nagini.html">Nagini</a>). SMT solvers and proof assistants have different roles and trust models, the former specialising in symbolic approaches to automate proof search, the latter providing logical frameworks and checking mechanisms. Of course, they can (and do) be used together, see for example, how Isabelle deals with external provers: <a href="https://isabelle.in.tum.de/library/Doc/Prog_Prove/Logic.html">Isabelle</a></p>
+<p>Checking exhaustively over an explicit finite domain is formally OK, it’s just not the same as taking a few samples and concluding that the rest will follow. It all depends on what proposition is being established, what semantics it is supposed to represent and what machinery is to be trusted to relate the two.</p>
+<p>For this Engine, the chosen proof machinery is <code>native_decide</code>. According to the <a href="https://lean-lang.org/doc/reference/4.23.0/Tactic-Proofs/Tactic-Reference/#native_decide">Lean 4.23.0 reference</a>, this uses native evaluation and the axiom <code>Lean.ofReduceBool</code> to close the goal, so compiler and runtime correctness are part of the trust model. Note in particular that it is not just reduced within the kernel.</p>
+<p>Currently, there are three separate claims, which are connected by the links in the chain:</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Scrollable data table"><table>
+<thead>
+<tr class="header">
+<th>Claim about the proof assistant</th>
+<th>How the link is established</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>A given candidate is a valid model for a proposition generated by the bounded proposition generator</td>
+<td>Checked by the native Lean check, assuming the conditions of its trust model are satisfied</td>
+</tr>
+<tr class="even">
+<td>The proposition generation faithfully implements all supported aspects of the specification</td>
+<td>The Python code for the translator and its templates have been tested, but are not formally verified. Trust in this link depends on trusting that code.</td>
+</tr>
+<tr class="odd">
+<td>The specification faithfully implements the original text of the proposition to be checked</td>
+<td>This is currently the responsibility of whoever is using this in an upstream setting to interpret and review.</td>
+</tr>
+</tbody>
+</table></div>
+<p>It may be possible to write a theorem about some aspects of the checker that could be useful to tie these together. This is an avenue for future work.</p>
+<p>The distribution name of this library is <code>lean-kernel-verifier</code> for compatibility with the 0.x series of this library. Note, however, that this should not be taken to indicate that the results provided by this library have a small trusted computing base. The trust model is that of the native Lean compiler and runtime, and results from this package should be labeled accordingly.</p>
+<h2 id="distinguishing-mathematical-and-operational-failure">Distinguishing mathematical and operational failure</h2>
+<p>Note that there are two distinct ways in which a proof can "fail": either because the proposition it was intended to prove is not valid, or because the execution of the compiler in some way failed. This package makes an effort to distinguish these, at least when using the more structured APIs, by providing three execution statuses:</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Scrollable data table"><table>
+<thead>
+<tr class="header">
+<th>Symbolic name of status</th>
+<th>Meaning of this status</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>checked_success</code></td>
+<td>The code checker was successfully executed with the given configuration, and it accepted the encoded claim as valid.</td>
+</tr>
+<tr class="even">
+<td><code>mathematical_rejection</code></td>
+<td>The code checker was successfully executed and provided a complete set of known <code>native_decide</code> error diagnostics indicating that the encoded proposition evaluated to false.</td>
+</tr>
+<tr class="odd">
+<td><code>operational_error</code></td>
+<td>There was an error in the execution, or the information provided was not sufficient to establish one of the above conditions.</td>
+</tr>
+</tbody>
+</table></div>
+<p>Previously, this only distinguished the last case from the first two, by treating an exit code of 1 as indicating a mathematical rejection. As of engine version 0.3.3, this will attempt to distinguish the middle case from the last, by recognizing the complete set of diagnostics for a negative decision from the code checker, as specified in <a href="https://github.com/leanprover/lean4/blob/v4.23.0/tests/lean/run/decideNative.lean">the Lean regression tests</a>. This is not considered to be exporting mathematical information out of the prover; rather, it is a matter of interpreting diagnostics, and if the format of those diagnostics changes, then the adapter will need to be updated accordingly.</p>
+<p>Requests with invalid types will produce an "input error" before being checked. The JSON CLI will handle these as <code>"invalid_input"</code> in cases where the JSON structure is not well-formed or where objects contain duplicate keys at any depth, and those requests will not be sent to Lean. <code>"unsupported_task"</code> exists to maintain a common vocabulary with other Engines, but requests specifying an unsupported Engine will fail to be constructed, so this status code is never produced by dispatching to a contract registry.</p>
+<p>Returning a reward of 0 for an incorrect answer is very different from returning a reward of 0 when a worker is not available; the latter should not be used to train a model on its math abilities. The <a href="https://github.com/stanleyngugi/mathcheck-rl">MathCheck RL implementation</a> additionally uses this to avoid caching it as if the contract had been completed.</p>
+<p>Engine's raw runner will, by default, execute a <code>lean</code> on the same machine as Engine, configured in its settings. This runner supports timeouts (on the <code>lean</code> subprocess) and a lexical sanitizer but is not sandboxed in any OS-dependent manner. For Lean 4.23.0 specifically, Engine can be configured with a <code>lean-isolated</code> command that wraps <code>lean</code> in a sandbox using <code>bubblewrap</code>. This wrapper additionally sets process limits and will never run the request if it cannot be isolated. This wrapper is opt-in and Linux-only; MathCheck RL requires it to be explicitly configured.</p>
+<p>This is not meant to be a full design for a multi-tenant service, and does not account for aggregate resource management or deployment concerns. The structured contract checks currently rely on Lean infrastructure but not on Mathlib.</p>
+<h2 id="supported-contracts-and-checks">Supported contracts and checks</h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Scrollable data table"><table>
+<thead>
+<tr class="header">
+<th style="text-align: left;">Contract type</th>
+<th style="text-align: left;">Submitted answer</th>
+<th style="text-align: left;">Checked via</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">Evaluation of an expression to a non-negative integer</td>
+<td style="text-align: left;">Non-negative integer</td>
+<td style="text-align: left;">Equality to a closed integer expression</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Sum of values over an interval of non-negative integers</td>
+<td style="text-align: left;">Non-negative integer</td>
+<td style="text-align: left;">Equality to the exact result of a fold</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Count of indices satisfying a property over an interval of non-negative integers</td>
+<td style="text-align: left;">Non-negative integer</td>
+<td style="text-align: left;">Equality to the exact cardinality of a filter</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Minimum satisfying index over a bounded domain of non-negative integers</td>
+<td style="text-align: left;">Non-negative integer</td>
+<td style="text-align: left;">Presence in the domain, satisfaction of the property, and minimality</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Enumeration of a finite relation over pairs of non-negative integers</td>
+<td style="text-align: left;">Pair list (sorted, no duplicates) and a count</td>
+<td style="text-align: left;">Successful decoding, equality to the full relation, and cardinality</td>
+</tr>
+</tbody>
+</table></div>
+<p>All interval endpoints are restricted to be nonnegative and at most 1000000. All scalar intervals must cover at most 10000 indices, and all pairs rectangles must cover at most 10000 points. The character, syntax node, and power limits for expressions are enforced by the implementation. All submitted scalar values must be in [0, 10**1000). Negative numbers can be used in arithmetic, but to get a negative answer, a different submission contract must be used. All literal values in div/mod operations must be positive. Division and modulo are the integer floor division/modulo. Rational arithmetic is not supported.</p>
+<p>For other interfaces in the MathCheck repository, the meanings are different. There, the "raw" source will run whatever Lean code is submitted, gated by the policy as configured. The "historical" sequence template does not look for an infinite sequence following a recurrence, but just checks the given (finite) sequences against what is provided in the template. The symbolic routines are not used in the current structured API, but provide some symbolic routines to try to obtain formulas or structures.</p>
+<p>Latest release covered by this article: <a href="https://github.com/stanleyngugi/mathcheck-engine/releases/tag/v0.3.3">v0.3.3</a>. 2026-10-05: Joint Engine/RL gate — no code changes — passed on Ubuntu 24.04.4 (QEMU WHPX) with Python 3.12.3, bubblewrap 0.9.0, and a stock read-only Lean 4.23.0; 96 tests and 52 subtests passed (no required native checks skipped). Isolated native controls, repeatable wheel builds, and fresh installed-package checks also passed.</p>
+<p>Current validation details (exact revisions, commands, toolchain provenance, and artifact hashes) are in <a href="https://github.com/stanleyngugi/mathcheck-engine/blob/main/CURRENT_VALIDATION.md">CURRENT_VALIDATION.md</a>. <a href="https://github.com/stanleyngugi/mathcheck-rl/tree/main/docs/evidence/native-closeout-whpx-20261005-final">Joint closeout evidence</a>, including downloaded release asset verification and a fresh Linux consumer running isolated acceptance/rejection controls, is also available. These results do not establish correctness of the translator for all inputs, nor guarantee arbitrary prose-to-spec fidelity. Historical evidence for v0.3.2 remains in <a href="https://github.com/stanleyngugi/mathcheck-engine/blob/main/RELEASE_EVIDENCE_0.3.2.md">RELEASE_EVIDENCE_0.3.2.md</a>.</p>
+<h2 id="why-this-engine-is-useful-in-a-nutshell">Why this Engine is useful (in a nutshell)</h2>
+<p>In a nutshell, the Engine makes the boundary between the mathematical contract, the submitted answer, and the checking process explicit. The model provides the data, while the checker tests the complete finite acceptance condition rather than comparing with a stored answer. But the scope and trust assumptions still matter: a Lean check can establish the encoded claim without proving that someone encoded the original question correctly.</p>
+<p>The code is available at <a href="https://github.com/stanleyngugi/mathcheck-engine">MathCheck Engine</a>, and the companion <a href="https://stanleyngugi.netlify.app/posts/mathcheck-rl">MathCheck RL article</a> explains how its verdicts become rewards.</p>
+
+<div class="cite-box"><div class="cite-label">Cite this post</div>
+<p><a href="/citations/mathcheck-engine.bib" download>Download BibTeX</a></p>
+<pre><code>@misc{ngugi2026mathcheckengine,
+  title = {Building a Lean-Backed Verifier for Bounded Mathematical Answers},
+  author = {Ngugi, Stanley},
+  year = {2026},
+  month = {sep},
+  url = {https://stanleyngugi.netlify.app/posts/mathcheck-engine},
+  note = {Companion code and evidence: https://github.com/stanleyngugi/mathcheck-engine}
+}
+</code></pre></div>
+<p class="article-artifacts"><a href="https://github.com/stanleyngugi/mathcheck-engine">Companion code and evidence</a> · <a href="/content/mathcheck-engine.md">Markdown source</a></p>
+</article>
+        </main>
+
+        <footer>
+            © 2026 Stanley Ngugi
+        </footer>
+    </div>
+
+    <script src="/main.js"></script>
+<script type="module">
+import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@12/dist/mermaid.esm.min.mjs';
+mermaid.initialize({startOnLoad: true, securityLevel: 'strict', theme: 'neutral', fontFamily: 'Source Serif 4, Georgia, serif'});
+</script>
+</body>
+</html>

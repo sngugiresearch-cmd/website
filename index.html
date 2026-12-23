@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Stanley Ngugi | Reinforcement Learning and Post Training</title>
+    <meta name="description" content="Stanley Ngugi is an AI researcher and RL Resident at Prime Intellect, working on reinforcement learning and post training, with a focus on environments, reward design, and evals.">
+    <meta property="og:title" content="Stanley Ngugi | Reinforcement Learning and Post Training">
+    <meta property="og:description" content="Stanley Ngugi is an AI researcher and RL Resident at Prime Intellect, working on reinforcement learning and post training, with a focus on environments, reward design, and evals.">
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="https://stanleyngugi.netlify.app/">
+    <meta property="og:image" content="https://stanleyngugi.netlify.app/og-image.png">
+    <meta name="twitter:card" content="summary_large_image">
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+    <link rel="alternate" type="application/rss+xml" title="RSS" href="/rss.xml">
+    <meta name="color-scheme" content="light dark">
+    <script>try { var t = localStorage.getItem('theme'); if (t) document.documentElement.setAttribute('data-theme', t); } catch (e) {}</script>
+    <link rel="preload" href="/assets/fonts/source-serif-4.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="/styles.css">
+    <meta name="author" content="Stanley Ngugi">
+    <meta name="twitter:title" content="Stanley Ngugi | Reinforcement Learning and Post Training">
+    <meta name="twitter:description" content="Stanley Ngugi is an AI researcher and RL Resident at Prime Intellect, working on reinforcement learning and post training, with a focus on environments, reward design, and evals.">
+    <link rel="canonical" href="https://stanleyngugi.netlify.app/">
+    <script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "WebSite", "@id": "https://stanleyngugi.netlify.app/#website", "url": "https://stanleyngugi.netlify.app/", "name": "Stanley Ngugi", "description": "Stanley Ngugi is an AI researcher and RL Resident at Prime Intellect, working on reinforcement learning and post training, with a focus on environments, reward design, and evals.", "publisher": {"@id": "https://stanleyngugi.netlify.app/#person"}}, {"@type": "Person", "@id": "https://stanleyngugi.netlify.app/#person", "name": "Stanley Ngugi", "url": "https://stanleyngugi.netlify.app/", "sameAs": ["https://github.com/stanleyngugi"], "description": "Stanley Ngugi is an AI researcher and RL Resident at Prime Intellect, working on reinforcement learning and post training, with a focus on environments, reward design, and evals."}, {"@type": "ProfilePage", "@id": "https://stanleyngugi.netlify.app/#profile", "url": "https://stanleyngugi.netlify.app/", "name": "Stanley Ngugi | Reinforcement Learning and Post Training", "mainEntity": {"@id": "https://stanleyngugi.netlify.app/#person"}, "isPartOf": {"@id": "https://stanleyngugi.netlify.app/#website"}}]}</script>
+</head>
+<body>
+    <div class="container">
+        <header class="site-header">
+            <h1 class="site-name">Stanley Ngugi</h1>
+            <button type="button" class="theme-btn" aria-label="Switch between light and dark"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg></button>
+        </header>
+
+        <main>
+            <div class="intro">
+                <p>
+                    I build RL environments for model post training. I'm 20, self taught, and an AI
+                    researcher working on reinforcement learning and post training. My focus is
+                    environments, reward design, and evals, with an emphasis on rewards that can be
+                    verified. I recently joined <a href="https://www.primeintellect.ai">Prime Intellect</a>
+                    as an RL Resident, working on continual learning.
+                </p>
+            </div>
+            <div class="contact">
+                <a href="/cv">CV</a>
+                <a href="https://github.com/stanleyngugi" rel="me">GitHub</a>
+                <span><a href="mailto:sngugi.research@gmail.com">sngugi.research@gmail.com</a><button type="button" class="copy-email" id="copy-email" data-email="sngugi.research@gmail.com" aria-label="Copy email address">copy</button></span>
+                <span id="email-copy-status" class="visually-hidden" role="status"></span>
+            </div>
+
+            <section class="block" id="selected-writing">
+                <h2 class="block-title">Writing</h2>
+                <a href="/posts/formally-verified-c" class="entry">
+                    <span class="entry-title">An RL Environment Where C Code Has to Be Proved, Not Just Tested</span>
+                    <div class="entry-desc">An RL environment where models write C functions and reward comes from proving that the code satisfies a fixed specification, rather than from passing a test suite. It is currently a public alpha, with 64 tasks and a Frama-C judge that runs in a container.</div>
+                </a>
+                <a href="/posts/mathcheck-rl" class="entry">
+                    <span class="entry-title">Grading Mathematical Answers Without Answer Keys</span>
+                    <div class="entry-desc">A math RL environment for bounded integer problems that does not store expected answers. Models return an integer or a complete finite certificate, and reward comes from checking that submission against the full encoded problem.</div>
+                </a>
+                <a href="/posts/mathcheck-engine" class="entry">
+                    <span class="entry-title">Building a Lean-Backed Verifier for Bounded Mathematical Answers</span>
+                    <div class="entry-desc">A verification engine for bounded integer problems. It turns a problem specification and candidate answer into executable Lean code, checks the entire finite domain, and gives a definitive result without requiring a proof from the model.</div>
+                </a>
+                <a href="/posts/2026-08-22-grammar-constrained-decoding-lean" class="entry">
+                    <span class="entry-title">How a Grammar Changes AI-Generated Mathematical Proof Steps</span>
+                    <div class="entry-desc">A study of how grammar masking keeps language-model generations inside the shape of Lean tactics, preventing malformed proof steps without confusing valid syntax with proof correctness.</div>
+                </a>
+                <a href="/posts/2026-08-22-lean-tactic-language-cfg" class="entry">
+                    <span class="entry-title">Building a Grammar for AI-Generated Mathematical Proof Steps</span>
+                    <div class="entry-desc">A practical study of Lean&#x27;s tactic language: extracting tactic forms from real proofs, designing a grammar around them, and stress-testing what the grammar accepts and rejects.</div>
+                </a>
+            </section>
+
+            <section class="block" id="earlier-research">
+                <h2 class="block-title">Earlier research</h2>
+                <a href="/posts/taming_polysemanticity" class="entry">
+                    <span class="entry-title">Taming Incidental Polysemanticity in Toy Models</span>
+                    <div class="entry-desc">How training choices shape feature entanglement in overcomplete toy networks, using sparse autoencoders to compare the representations learned across different configurations and random seeds.</div>
+                </a>
+                <a href="https://arxiv.org/abs/2508.07075" class="entry">
+                    <span class="entry-title">Surgical Knowledge Rewrite in Compact LLMs: An 'Unlearn-then-Learn' Strategy with (IA)³ for Localized Factual Modulation and Catastrophic Forgetting Mitigation</span>
+                    <div class="entry-desc">An early experiment in changing one factual association in Phi-3-mini: first locate and suppress the original association, then train a replacement. The complete experimental pipeline is public.</div>
+                </a>
+                <a href="https://arxiv.org/abs/2506.15415" class="entry">
+                    <span class="entry-title">Targeted Lexical Injection: Unlocking Latent Cross-Lingual Alignment in Lugha-Llama via Early-Layer LoRA Fine-Tuning</span>
+                    <div class="entry-desc">An early experiment using small adapters to strengthen Swahili–English word alignment already present inside Lugha-Llama, evaluated on training pairs and a separate set of unseen words.</div>
+                </a>
+            </section>
+        </main>
+
+        <footer>
+            © 2026 Stanley Ngugi. <a href="/rss.xml">RSS</a>
+        </footer>
+    </div>
+
+    <script src="/main.js"></script>
+</body>
+</html>

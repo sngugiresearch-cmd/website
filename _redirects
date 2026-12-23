@@ -1,0 +1,10 @@
+# Retired overview pages now lead to the corresponding homepage section.
+/research /#earlier-research 301
+/research/ /#earlier-research 301
+/research.html /#earlier-research 301
+/posts /#selected-writing 301
+/posts/ /#selected-writing 301
+/posts.html /#selected-writing 301
+/about / 301
+/about/ / 301
+/about.html / 301

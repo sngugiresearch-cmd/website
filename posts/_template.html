@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<!--
+  POST TEMPLATE — how to publish a new post:
+  1. Copy this file to /posts/your-title.
+  2. Fill in the title, accurate publication metadata, tags, and content below.
+  3. Add a matching entry at the TOP of the Writing section on /index.html
+     (title + one-line description).
+  4. Add an <item> entry to /rss.xml.
+-->
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>[Post Title] - Stanley Ngugi</title>
+    <meta name="description" content="[One-sentence summary of the post.]">
+    <meta name="author" content="Stanley Ngugi">
+    <meta property="og:title" content="[Post Title]">
+    <meta property="og:description" content="[One-sentence summary of the post.]">
+    <meta property="og:type" content="article">
+    <meta property="og:url" content="https://stanleyngugi.netlify.app/posts/[filename]">
+    <meta property="og:image" content="https://stanleyngugi.netlify.app/og-image.png">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="citation_title" content="[Post Title]">
+    <meta name="citation_author" content="Ngugi, Stanley">
+    <meta name="citation_publication_date" content="[YYYY-MM-DD]">
+    <meta name="citation_online_date" content="[YYYY-MM-DD]">
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+    <meta name="color-scheme" content="light dark">
+    <script>try { var t = localStorage.getItem('theme'); if (t) document.documentElement.setAttribute('data-theme', t); } catch (e) {}</script>
+    <link rel="preload" href="/assets/fonts/source-serif-4.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+    <div class="container">
+        <header class="site-header">
+            <a href="/" class="home-link">Stanley Ngugi</a>
+            <button type="button" class="theme-btn" aria-label="Switch between light and dark"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg></button>
+        </header>
+
+        <main>
+            <article class="prose">
+                <header class="article-header">
+                    <h1>[Post Title]</h1>
+                    <div class="entry-date">By <a href="/" rel="author">Stanley Ngugi</a>, [X] min read. <a href="[repo-url]">Code</a></div>
+                </header>
+
+                <p><strong>TL;DR:</strong> [One or two sentences summarizing the finding and why it matters.]</p>
+
+                <h2>Section heading</h2>
+                <p>
+                    Body text goes here. Inline <code>code</code>, <em>italics</em>, and
+                    <strong>bold</strong> all work as expected. <a href="#">Links are accent-colored</a>.
+                </p>
+
+                <pre><code>python code blocks look like this</code></pre>
+
+                <blockquote>
+                    Quotes are styled like this.
+                </blockquote>
+
+                <h2>Another section</h2>
+                <ul>
+                    <li>List item one</li>
+                    <li>List item two</li>
+                </ul>
+
+                <h2>References</h2>
+                <div class="refs">
+                    <p>[Any works cited in the post, with links. Delete if none.]</p>
+                </div>
+
+                <div class="cite-box">
+                    <div class="cite-label">Cite this post</div>
+                    <pre><code>@misc{ngugi[year][shortname],
+  title        = {[Post Title]},
+  author       = {Ngugi, Stanley},
+  year         = {[Year]},
+  howpublished = {\url{https://stanleyngugi.netlify.app/posts/[filename]}},
+  note         = {Code: \url{[repo-url]}}
+}</code></pre>
+                </div>
+
+                <p style="margin-top: 40px;">
+                    <em>If you build on this, I'd love to hear about it —
+                    sngugi.research@gmail.com.</em>
+                </p>
+            </article>
+        </main>
+
+        <footer>
+            © 2026 Stanley Ngugi
+        </footer>
+    </div>
+
+    <script src="/main.js"></script>
+</body>
+</html>
