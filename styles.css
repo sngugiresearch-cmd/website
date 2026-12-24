@@ -171,6 +171,8 @@ a:hover { text-decoration: underline; text-underline-offset: 0.18em; text-decora
 .numerator, .denominator { display: block; padding: 0 6px; }
 .numerator { border-bottom: 1px solid currentColor; }
 
+/* Prompts and one-line JSON are read, not copied as code, so they wrap. */
+.prose pre.text code, .prose pre.json code { white-space: pre-wrap; overflow-wrap: anywhere; }
 .math-display { max-width: 100%; margin-bottom: 18px; padding: 8px 0; overflow-x: auto; }
 .math-display math { display: block; width: max-content; margin: 0 auto; }
 

@@ -8,3 +8,9 @@
 /about / 301
 /about/ / 301
 /about.html / 301
+
+# Each of these was merged into the article it leads to.
+/posts/mathcheck-engine /posts/mathcheck-rl 301
+/posts/mathcheck-engine.html /posts/mathcheck-rl 301
+/posts/2026-08-22-lean-tactic-language-cfg /posts/2026-08-22-grammar-constrained-decoding-lean 301
+/posts/2026-08-22-lean-tactic-language-cfg.html /posts/2026-08-22-grammar-constrained-decoding-lean 301

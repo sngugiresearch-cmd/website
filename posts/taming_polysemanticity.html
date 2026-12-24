@@ -3,16 +3,16 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Taming Incidental Polysemanticity in Toy Models - Stanley Ngugi</title>
-    <meta name="description" content="A toy-model investigation of whether feature entanglement is shaped during model training, with a ten-seed configuration comparison measured using sparse autoencoders.">
+    <title>Training choices and incidental polysemanticity in a toy model - Stanley Ngugi</title>
+    <meta name="description" content="I trained a small MLP under all 16 combinations of init, noise, regularisation and activation to see how they change what an SAE finds in it, and GELU made the biggest difference with L2 a smaller and less certain one.">
     <meta name="author" content="Stanley Ngugi">
-    <meta property="og:title" content="Taming Incidental Polysemanticity in Toy Models">
-    <meta property="og:description" content="A toy-model investigation of whether feature entanglement is shaped during model training, with a ten-seed configuration comparison measured using sparse autoencoders.">
+    <meta property="og:title" content="Training choices and incidental polysemanticity in a toy model">
+    <meta property="og:description" content="I trained a small MLP under all 16 combinations of init, noise, regularisation and activation to see how they change what an SAE finds in it, and GELU made the biggest difference with L2 a smaller and less certain one.">
     <meta property="og:type" content="article">
     <meta property="og:url" content="https://stanleyngugi.netlify.app/posts/taming_polysemanticity">
     <meta property="og:image" content="https://stanleyngugi.netlify.app/og-image.png">
     <meta name="twitter:card" content="summary_large_image">
-    <meta name="citation_title" content="Taming Incidental Polysemanticity in Toy Models: How Network Training Choices Affect Feature Entanglement">
+    <meta name="citation_title" content="Training choices and incidental polysemanticity in a toy model">
     <meta name="citation_author" content="Ngugi, Stanley">
     <meta name="citation_publication_date" content="2025-10-19">
     <meta name="citation_online_date" content="2025-10-19">
@@ -22,8 +22,7 @@
     <link rel="preload" href="/assets/fonts/source-serif-4.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="/styles.css">
 <link rel="canonical" href="https://stanleyngugi.netlify.app/posts/taming_polysemanticity">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "Article", "@id": "https://stanleyngugi.netlify.app/posts/taming_polysemanticity#article", "headline": "Taming Incidental Polysemanticity in Toy Models: How Network Training Choices Affect Feature Entanglement", "description": "A toy-model investigation of whether feature entanglement is shaped during model training, with a ten-seed configuration comparison measured using sparse autoencoders.", "author": {"@type": "Person", "@id": "https://stanleyngugi.netlify.app/#person", "name": "Stanley Ngugi", "url": "https://stanleyngugi.netlify.app/", "sameAs": ["https://github.com/stanleyngugi"]}, "url": "https://stanleyngugi.netlify.app/posts/taming_polysemanticity", "mainEntityOfPage": "https://stanleyngugi.netlify.app/posts/taming_polysemanticity", "datePublished": "2025-10-19", "dateModified": "2026-10-06"}</script>
-
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "Article", "@id": "https://stanleyngugi.netlify.app/posts/taming_polysemanticity#article", "headline": "Training choices and incidental polysemanticity in a toy model", "description": "I trained a small MLP under all 16 combinations of init, noise, regularisation and activation to see how they change what an SAE finds in it, and GELU made the biggest difference with L2 a smaller and less certain one.", "author": {"@type": "Person", "@id": "https://stanleyngugi.netlify.app/#person", "name": "Stanley Ngugi", "url": "https://stanleyngugi.netlify.app/", "sameAs": ["https://github.com/stanleyngugi"]}, "datePublished": "2025-10-19", "dateModified": "2026-12-24", "url": "https://stanleyngugi.netlify.app/posts/taming_polysemanticity", "mainEntityOfPage": "https://stanleyngugi.netlify.app/posts/taming_polysemanticity"}</script>
 </head>
 <body>
     <div class="container">
@@ -34,414 +33,159 @@
 
         <main>
             <article class="prose">
-                <header class="article-header">
-                    <h1>Taming Incidental Polysemanticity in Toy Models: How Network Training Choices Affect Feature Entanglement</h1>
-                    <div class="entry-date">By <a href="/" rel="author">Stanley Ngugi</a>, 25 min read. <a href="https://github.com/stanleyngugi/taming_polysemanticity">Code</a></div>
-                </header>
-
-<div class="tldr-box"><div class="tldr-label">TL;DR</div><p>I ran some experiments on toy models to test whether there are factors during a network&#39;s training that influence how polysemantic its representations end up being (when probed using SAEs). The L2/GELU configuration had 17.9% lower measured Interference than the L1/ReLU configuration (Interference of 7.14 vs. 8.70, t=2.8). This is in a toy setting and has lots of caveats, but was an interesting thing to look at for getting better mechanistic understandings of when polysemanticity appears.</p>
-</div>
-<div class="tldr-box"><div class="tldr-label">Retrospective note</div>
-<p>This exploratory study compared full training configurations rather than isolating every factor. Because the headline L1/ReLU and L2/GELU settings differ in both regularization and activation, the 17.9% result is best read as a configuration-level observation, rather than a controlled estimate of the effect of L2 alone. The proposed mechanism remains a hypothesis. The original significance claims need rechecking: for a two-sided t-test, t(16) = 2.8 gives p ≈ 0.013, while t(16) = 2.1 gives p ≈ 0.052. Those do not match the originally stated p &lt; 0.01 and p = 0.04. The ten-seed description and reported degrees of freedom also need reconciliation. This revision retains the descriptive results without treating the historical significance claims as validated.</p></div>
-<h2>Motivation</h2>
-<p>Polysemanticity is a big problem for MI, and a big concern for safety. Historically it has been understood as a consequence of superposition (i.e. if the network is trying to represent more features than it has dimensions to represent them on). But more recently it has been found that polysemanticity can also appear incidentally, even in overcapacity settings, due to a variety of factors during training (Lecomte et al. 2023). Some examples of these are regularization (in particular things that induce winner-take-all dynamics) and noise (which can induce chance correlations between features and neurons).</p>
-<p>Whilst there have been lots of papers trying to improve the ability of SAEs to decompose features (TopK SAEs, JumpReLU SAEs, Gated SAEs etc.), much less work has been done on whether factors during the training of a network affect how well SAEs can decompose their representations (i.e. how entangled / polysemantic the features in those representations are). This is important, because if a network is trained in a way that induces a highly polysemantic representation in its activations, then even the best SAE might struggle to decompose it.</p>
-<p>In this post I do some experiments on toy models to try to test whether some factors (during the training of the toy model), which I hypothesize may reduce incidental polysemanticity, in fact make it easier for an SAE to decompose the representations of a network. Some factors I looked at included: starting with an orthogonal initialization (to reduce chance correlations between features and neurons), using L2 regularization instead of L1 (to reduce winner-take-all effects), using a GELU activation function (to help gradient flow), and adding in noise with positive kurtosis during training (to break up lock-ins between features and neurons).</p>
-<p>Training with L2 regularization leads to significantly less polysemantic features than training with L1 regularization. This suggests that, at least in overcomplete settings, the phrase &quot;sparse = interpretable&quot; maybe should be reversed.</p>
-<h2>What did I do to get these results?</h2>
-<p>At first, the results didn&#39;t make sense. In all configurations, the networks exhibited strong polysemanticity, and, when I tried to train the SAE, I got &quot;dead SAEs&quot;, i.e. the L0 sparsity of the SAE (i.e. the fraction of latent features that fire on an input) was 0.0000. In other words, the SAE only predicted 0 for all inputs, so all the other metrics were meaningless, too.</p>
-<p>The issue was the dying ReLU problem: Because I applied strong L1 regularization (at first, I used λ = 0.01) to the latents of the SAE, and the ReLU returns 0 for all negative inputs (and thus, the gradient is 0), some of the neurons in the SAE died, i.e. they predicted 0 and couldn&#39;t recover because the gradient was 0. I think the issue was exacerbated in my toy setting because, due to the correlated, sparse nature of the data, the activations had a relatively low variance.</p>
-<p>I dealt with the issue by:</p>
-<ol>
-<li>decreasing the value of lambda (to 1e-4, which was high enough to encourage sparsity but low enough to not cause issues - this is in line with what people do when training SAEs on scaled models)</li>
-<li>using LeakyReLU with α = 0.01 in the SAE</li>
-<li>setting the biases of the encoder to small positive values (sampled from a uniform distribution between 0 and 0.1)</li>
-<li>normalizing the activations before passing them through the SAE (i.e. I passed <code>(acts - acts.mean()) / acts.std()</code> through the SAE); and</li>
-<li>training the networks for 2000 epochs (instead of 1000) and the SAE for 1000 epochs (instead of 500).</li>
-</ol>
-<p>In the end, the L0 sparsity of the SAE was between 0.42 and 0.49 in all cases, which is in the recommended range of 0.3 - 0.6 (as it&#39;s a tradeoff between reconstruction and sparsity, see Anthropic&#39;s blogpost on SAEs). Only then, I got sensible signals for polysemanticity.</p>
-<p>To get a strong signal, I made the data &quot;polysemanticity-tempting&quot;, i.e. I grouped the features into groups (by default, I used 8 features, divided into three groups: [0, 1, 2], [3, 4], and [5, 6, 7]) and set it up so that features within groups were highly correlated (by default, between 0.5 and 1.0) and co-activated with 60% probability. I also made the target function depend on the features in a non-linear way (by including non-linearities like products of features, sin, tanh, and products between features from different groups in the target function). Additionally, I set the importances of the features to 0.9<sup>i</sup>, where i is the index of the feature. This helped to increase the signal when using importance-weighted polysemanticity metrics, as the more important features were also the ones where polysemanticity was costly.</p>
-<h2>Experimental Setup</h2>
-<p>I train a 5 layer MLP to predict the targets. The input is the 8 sparse features and the output is the 8 targets. The hidden layer is slightly larger than the input (12) to ensure that polysemanticity is not due to underparameterisation.</p>
-<p>I train the network under a variety of different settings to see which are most effective at mitigating polysemanticity:</p>
+<header class="article-header"><h1>Training choices and incidental polysemanticity in a toy model</h1>
+<div class="entry-date">By <a href="/" rel="author">Stanley Ngugi</a>, 8 min read. <a href="https://github.com/stanleyngugi/taming_polysemanticity">Code</a></div></header>
+<p>I ran some experiments on toy models to test whether there are factors during a network's training that influence how polysemantic its representations end up being (when probed using SAEs). The network is a small MLP that takes 8 sparse, correlated features, and the hidden layers are slightly larger than the input (12) to ensure that polysemanticity is not due to underparameterisation. It was trained under all 16 combinations of initialisation, noise, regularisation and activation with 10 seeds each, and for every run a sparse autoencoder was trained on its last hidden layer to see how much the SAE's feature directions overlap.</p>
+<p>Ex: with random init and bipolar noise the baseline (an L1 weight penalty and ReLU) gets an Interference score (a weighted measure of how much the SAE's directions overlap) of 8.62, and switching to L2 and GELU together brings it down to 6.57. Switching only one of them gives about 7.4 either way (7.47 with L2 and 7.36 with GELU).</p>
+<p>Across all 16 it looks like GELU has the biggest and most consistent effect, and L2 a smaller one that is less certain. Init and noise can't be told apart from seed variation. This is all in a toy setting and the measures have some problems of their own (below). The first version of this post only ran 8 of the combinations, with GELU always alongside L2, and it credited L2 for the whole drop. The original code is <a href="https://github.com/stanleyngugi/taming_polysemanticity">on GitHub</a>.</p>
+<details class="article-contents"><summary>In this article</summary><nav aria-label="Article contents"><ul><li><a href="#motivation">Motivation</a></li>
+<li><a href="#setup">Setup</a></li>
+<li><a href="#rerunning-it">Rerunning it</a></li>
+<li><a href="#results">Results</a></li>
+<li><a href="#problems-with-the-measures">Problems with the measures</a></li>
+<li><a href="#whats-still-missing">What's still missing</a></li>
+<li><a href="#references">References</a></li></ul></nav></details>
+<h2 id="motivation">Motivation</h2>
+<p>Polysemanticity is a big problem for MI, and a big concern for safety. Historically it has been understood as a consequence of superposition (i.e. if the network is trying to represent more features than it has dimensions to represent them on). But more recently it has been found that polysemanticity can also appear incidentally, even in overcapacity settings, due to a variety of factors during training (<a href="https://arxiv.org/abs/2312.03096">Lecomte et al. 2023</a>). Some examples of these are regularisation (in particular things that induce winner-take-all dynamics) and noise (which can induce chance correlations between features and neurons).</p>
+<p>There have been lots of papers trying to improve the ability of SAEs to decompose features (TopK SAEs, JumpReLU SAEs, Gated SAEs etc.). But if a network is trained in a way that induces a highly polysemantic representation, then even the best SAE might struggle to decompose it.</p>
+<p>The factors I looked at were starting with an orthogonal initialisation (to reduce chance correlations between features and neurons) and using L2 regularisation instead of L1 (to reduce winner-take-all effects). I also tried a GELU activation function (to help gradient flow) and adding in noise with positive kurtosis during training (to break up lock-ins between features and neurons).</p>
+<h2 id="setup">Setup</h2>
+<p>To get a strong signal, I made the data "polysemanticity-tempting". The 8 features are split into three groups ([0, 1, 2], [3, 4] and [5, 6, 7]) and each group is switched on with 60% probability. The features in a group share a common component so they tend to fire together, then each feature is zeroed with 50% probability and clipped at 0. The targets are mostly non-linear functions of the features (products, sin, tanh) and target i is scaled by 0.9<sup>i</sup>. Each seed gets 1024 samples (820 train and 204 validation), the details are in <a href="https://github.com/stanleyngugi/taming_polysemanticity/blob/main/utils.py"><code>utils.py</code></a>.</p>
+<p>The network is a 5 layer MLP (8 → 12 → 12 → 12 → 12 → 8) trained with Adam for 2000 full batch steps. The four factors were</p>
 <ul>
-<li><strong>Weight Init:</strong> Default (Random, from normal distribution) vs Orthogonal</li>
-<li><strong>Noise:</strong> Bipolar (Uniform, within 0.1) vs Positive Kurtosis (T-Dist with df = 3)</li>
-<li><strong>Regularisation:</strong> L1 (loss += λ × |weights|) vs L2 (loss += λ × weights²)</li>
-<li><strong>Activation:</strong> ReLU vs GELU (can&#39;t have dying neurons)</li>
+<li>orthogonal init instead of PyTorch's default</li>
+<li>noise from a Student t with 3 degrees of freedom instead of bipolar noise (±0.1 with a random sign), added to the last hidden layer during training at the same standard deviation</li>
+<li>L2 (Adam's weight_decay of 1e-4, which also applies to the biases) instead of L1 (1e-4 × the sum of absolute weights added to the loss)</li>
+<li>GELU instead of ReLU</li>
 </ul>
-<p>While this gives 16 potential ablational settings, I&#39;m mainly interested in ablating from the baseline settings (Random, Bipolar, L1, ReLU) to the maximum mitigation settings (Orthogonal, Positive Kurtosis, L2, GELU), so I train 8 networks.</p>
-<p>The SAE is overcomplete (<code>d_sae = 16</code>) and is a simple linear encoder (with positive bias) and LeakyReLU activation (12 → 16), followed by a linear decoder (16 → 12). I always use L1 regularisation on the SAE latents, as this is a way of ensuring that the SAE latents are sparse. I train this SAE on the hidden layer of the network after training, in order to decompose the network&#39;s representations. This means that when I&#39;m ablating between L1 and L2 regularisation, I&#39;m ablating the regularisation on the network, not the SAE. This ensures that when I compare the different ways of training the network, I&#39;m using the same method of decomposition.</p>
-<ul>
-<li><strong>Mean Absolute Cosine Similarity (MACS):</strong> the mean of the absolute values of the off-diagonal cosine similarity values for the SAE decoder weights. Lower is better, as it shows that the SAE features are more disentangled.</li>
-<li><strong>Interference:</strong> a weighted version of polysemanticity. ∑<sub>i ≠ j</sub> cos<sup>2</sup>(d<sub>i</sub>, d<sub>j</sub>) × I<sub>i</sub> × I<sub>j</sub>, where I is the importance of each feature. Again, lower is better as it shows that important features aren&#39;t entangled.</li>
-<li><strong>L0 Sparsity:</strong> the fraction of SAE features which are active for a given input (i.e. above a certain threshold). Should be between 0.3 - 0.6 for SAEs.</li>
-<li><strong>Sparsity_W4:</strong> a measure of how peaked the weights are. Higher is better, as it shows that the SAE weights are sparse.</li>
-<li><strong>SAE_MSE:</strong> the MSE of the SAE. This isn&#39;t necessarily a good measure of interpretability, as it just shows how complex the SAE needs to be in order to reconstruct its inputs.</li>
-<li><strong>Train/Val MSE:</strong> the MSE of the network on the training/validation data, for the task of predicting the targets.</li>
-<li><strong>Calibrated_MACS:</strong> the MACS value of the SAE, after being z-scored against 200 permutations of the MACS null distribution, and then sigmoid-normalised to [0, 1]. If the MACS is similar to that expected by chance, this value should be near 0.5.</li>
-</ul>
-<h2>Results: L1 on its own is not enough for overcomplete networks</h2>
-<p>As a baseline, I used Random Init, Bipolar noise, L1 regularization and ReLU activations. The results I got were:</p>
-<div class="table-wrap" role="region" aria-label="Experimental results" tabindex="0"><table>
+<p>The same coefficient is used for both penalties but nothing was done to make them comparable in strength.</p>
+<p>The SAE is 12 → 16 → 12 with a LeakyReLU, an L1 penalty of 1e-4 on its latents and small positive encoder biases, trained for 1000 steps on the network's last hidden layer. It is the same for every configuration, so when I'm ablating between L1 and L2 regularisation, I'm ablating the regularisation on the network, not the SAE.</p>
+<p>MACS is the mean absolute cosine similarity between the SAE's 16 decoder directions, and Interference is the sum of their squared cosine similarities over pairs, with pair (i, j) weighted by <code>0.9**(i % 8) * 0.9**(j % 8)</code>. For both, lower is better, as it shows that the SAE features are more disentangled.</p>
+<h2 id="rerunning-it">Rerunning it</h2>
+<p>For this version the experiment was <a href="https://github.com/stanleyngugi/taming_polysemanticity/blob/main/rerun/RESULTS.md">rerun</a> with all 16 combinations, on a CPU and with one line changed. The SAE sets its encoder weights to a transposed view of the decoder's, so on a CPU the two stay tied through training (which gives much lower scores, eg 4.79 instead of 8.62 for the baseline), and adding <code>.clone()</code> unties them. Moving the model to a GPU copies each parameter separately, so the runs behind the first version were most likely untied, but that's inferred and no GPU run was done. The rerun's numbers are close to the ones published before (within the spread across seeds) and they're the ones used below.</p>
+<h2 id="results">Results</h2>
+<p>Each row is the effect of changing one factor with the other three held fixed, averaged over the 8 pairs of configurations. It is paired by seed (seed s gives the same data in every configuration), so t has 9 degrees of freedom. Pairs is how many of the 8 went down, and seeds is how many of the 10 went the same way as the mean.</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Scrollable data table"><table>
 <thead>
 <tr>
-<th>Metric</th>
-<th>Value</th>
-</tr>
-</thead>
-<tbody><tr>
-<td>MACS</td>
-<td>0.2954 ± 0.0294</td>
-</tr>
-<tr>
-<td>Interference</td>
-<td>8.7022 ± 1.4480</td>
-</tr>
-<tr>
-<td>Calibrated_MACS</td>
-<td>0.5085 ± 0.1117</td>
-</tr>
-<tr>
-<td>L0_Sparsity</td>
-<td>0.4365 ± 0.0596</td>
-</tr>
-<tr>
-<td>Train_MSE</td>
-<td>0.0122 ± 0.0032</td>
-</tr>
-<tr>
-<td>Val_MSE</td>
-<td>0.0135 ± 0.0037</td>
-</tr>
-<tr>
-<td>SAE_MSE</td>
-<td>0.9280 ± 0.9801</td>
-</tr>
-</tbody></table></div>
-<p>This was a moderate to high amount of polysemanticity, as shown by the MACS (there’s a lot of off-diagonal cosine similarity), and the interference score (many of the important features are entangled). The calibrated MACS score is basically at chance, which means that the network is only slightly better at separating the features than randomly permuting them. Importantly, the network is still performing well on the task, despite its polysemanticity.</p>
-<p>I found that, surprisingly, training the network with L2 regularization instead of L1 leads to lower polysemanticity of the features. To allow for better gradients I also changed the activation to GELU. The results are as follows:</p>
-<div class="table-wrap" role="region" aria-label="Experimental results" tabindex="0"><table>
-<thead>
-<tr>
-<th></th>
-<th>L1 regularization and ReLU activations (baseline)</th>
-<th>L2 regularization and GELU activations</th>
-<th>Δ %</th>
-</tr>
-</thead>
-<tbody><tr>
-<td>MACS:</td>
-<td>0.2954 ± 0.0294</td>
-<td>0.2627 ± 0.0287</td>
-<td>-11.1%</td>
-</tr>
-<tr>
-<td>Interference:</td>
-<td>8.7022 ± 1.4480</td>
-<td>7.1424 ± 1.1916</td>
-<td>-17.9%</td>
-</tr>
-<tr>
-<td>Train_MSE:</td>
-<td>0.0122 ± 0.0032</td>
-<td>0.0024 ± 0.0025</td>
-<td>-80.3%</td>
-</tr>
-<tr>
-<td>Val_MSE:</td>
-<td>0.0135 ± 0.0037</td>
-<td>0.0051 ± 0.0042</td>
-<td>-62.2%</td>
-</tr>
-<tr>
-<td>SAE_MSE:</td>
-<td>0.9280 ± 0.9801</td>
-<td>1.4357 ± 1.2624</td>
-<td>+54.8%</td>
-</tr>
-<tr>
-<td>L0_Sparsity:</td>
-<td>0.4365 ± 0.0596</td>
-<td>0.4385 ± 0.0558</td>
-<td>+0.5%</td>
-</tr>
-</tbody></table></div>
-<p>I observed lower measured feature entanglement in the L2/GELU configuration than in the L1/ReLU configuration (t(16) = 2.1 for MACS and t(16) = 2.8 for Interference, Cohen’s d ~1.5–1.6). These are descriptive results from configurations that differ in both regularization and activation; the original statistical analysis needs rechecking as noted above.</p>
-<p>What’s more, the drop in Interference was achieved while maintaining a similar amount of sparsity, as shown by the L0 norm of the activations. This means that it’s not just that the L2-regularized network has more features overall, but that the features themselves are less polysemantic. Moreover, I observed a huge drop in Train and Validation MSEs, meaning that the network is substantially better at solving the task. The increase in the SAE MSE is likely due to there being more features for it to reconstruct.</p>
-
-<h3>Result table for all ablations</h3>
-<p>Full results matrix (averaged over 10 seeds)</p>
-<div class="table-wrap" role="region" aria-label="Experimental results" tabindex="0"><table>
-<thead>
-<tr>
-<th>Configuration</th>
-<th>Init method</th>
-<th>Noise dist</th>
-<th>Reg method</th>
-<th>Activation</th>
+<th>Change</th>
+<th>Interference</th>
+<th>t</th>
+<th>Pairs</th>
+<th>Seeds</th>
 <th>MACS</th>
-<th>ΔInterf.</th>
-<th>Train MSE</th>
-<th>Val MSE</th>
-<th>L0</th>
 </tr>
 </thead>
-<tbody><tr>
-<td>1 (baseline)</td>
-<td>Random</td>
-<td>Bipolar</td>
-<td>L1</td>
-<td>ReLU</td>
-<td>0.295</td>
-<td>8.70 (0%)</td>
-<td>0.0122</td>
-<td>0.0135</td>
-<td>0.437</td>
+<tbody>
+<tr>
+<td>ReLU to GELU</td>
+<td>-0.94 (-11.7%)</td>
+<td>-5.8</td>
+<td>7/8</td>
+<td>10/10</td>
+<td>-6.8%</td>
 </tr>
 <tr>
-<td>2</td>
-<td>Orthogonal</td>
-<td>Bipolar</td>
-<td>L1</td>
-<td>ReLU</td>
-<td>0.284</td>
-<td>8.11 (-6.8%)</td>
-<td>0.0044</td>
-<td>0.0078</td>
-<td>0.439</td>
+<td>L1 to L2</td>
+<td>-0.73 (-9.2%)</td>
+<td>-2.7</td>
+<td>7/8</td>
+<td>7/10</td>
+<td>-5.8%</td>
 </tr>
 <tr>
-<td>3</td>
-<td>Random</td>
-<td>PosKurt</td>
-<td>L1</td>
-<td>ReLU</td>
-<td>0.306</td>
-<td>9.11 (+4.7%)</td>
-<td>0.0133</td>
-<td>0.0152</td>
-<td>0.416</td>
+<td>Random to orthogonal</td>
+<td>-0.49 (-6.2%)</td>
+<td>-1.5</td>
+<td>6/8</td>
+<td>7/10</td>
+<td>-3.2%</td>
 </tr>
 <tr>
-<td>4</td>
-<td>Random</td>
-<td>Bipolar</td>
+<td>Bipolar to positive kurtosis</td>
+<td>+0.33 (+4.4%)</td>
+<td>0.75</td>
+<td>2/8</td>
+<td>6/10</td>
+<td>+1.7%</td>
+</tr>
+</tbody>
+</table></div>
+<p>The four runs from the example are below (random init and bipolar noise, means over 10 seeds, ± is <code>np.std</code>).</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Scrollable data table"><table>
+<thead>
+<tr>
+<th>Reg</th>
+<th>Act</th>
+<th>MACS</th>
+<th>Interference</th>
+<th>Train MSE</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>L1</td>
+<td>ReLU</td>
+<td>0.294</td>
+<td>8.62 ± 2.3</td>
+<td>0.0127</td>
+</tr>
+<tr>
+<td>L1</td>
+<td>GELU</td>
+<td>0.271</td>
+<td>7.36 ± 1.2</td>
+<td>0.0126</td>
+</tr>
+<tr>
+<td>L2</td>
+<td>ReLU</td>
+<td>0.270</td>
+<td>7.47 ± 1.5</td>
+<td>0.0036</td>
+</tr>
+<tr>
 <td>L2</td>
 <td>GELU</td>
-<td>0.263</td>
-<td>7.14 (-17.9%)</td>
-<td>0.0024</td>
-<td>0.0051</td>
-<td>0.439</td>
+<td>0.255</td>
+<td>6.57 ± 1.2</td>
+<td>0.0025</td>
 </tr>
-<tr>
-<td>5</td>
-<td>Orthogonal</td>
-<td>Bipolar</td>
-<td>L2</td>
-<td>GELU</td>
-<td>0.252</td>
-<td>6.49 (-25.4%)</td>
-<td>0.0020</td>
-<td>0.0046</td>
-<td>0.453</td>
-</tr>
-<tr>
-<td>6</td>
-<td>Orthogonal</td>
-<td>PosKurt</td>
-<td>L1</td>
-<td>ReLU</td>
-<td>0.285</td>
-<td>8.30 (-4.6%)</td>
-<td>0.0045</td>
-<td>0.0076</td>
-<td>0.452</td>
-</tr>
-<tr>
-<td>7</td>
-<td>Random</td>
-<td>PosKurt</td>
-<td>L2</td>
-<td>ReLU</td>
-<td>0.284</td>
-<td>8.35 (-4.1%)</td>
-<td>0.0032</td>
-<td>0.0058</td>
-<td>0.491</td>
-</tr>
-<tr>
-<td>8 (max.mit.)</td>
-<td>Orthogonal</td>
-<td>PosKurt</td>
-<td>L2</td>
-<td>GELU</td>
-<td>0.249</td>
-<td>6.37 (-26.8%)</td>
-<td>0.0021</td>
-<td>0.0048</td>
-<td>0.454</td>
-</tr>
-</tbody></table></div>
-<p>L2 consistently has lower Interference (6.4 to 8.4) than L1 (8.1 to 9.1)</p>
-<p>There seems to be some synergy between Orthogonal and L2+GELU (Config #5, 25.4% lower Interference). Overall, the maximum mitigation is achieved with Config #8, which reduces Interference by 26.8% (t=2.8)</p>
-<p>Surprisingly, while positive kurtosis increases polysemanticity in combination with L1 (+4.7%, config #3), it seems to reduce polysemanticity in combination with L2 (-26.8%, config #8)</p>
-
-<h2>Analysis: Why does L2 lead to lower polysemanticity?</h2>
-<h3>A Winner-Take-All Dynamic</h3>
-<p>A good intuition for why L1 Regularization leads to incidental polysemanticity (predicted in Lecomte et al. 2023) is that, in a setup with capacity larger than the number of features, it induces a Winner-Take-All dynamic.</p>
-<p>Because the gradient of the L1 norm is discontinuous (∇(λ‖w‖<sub>1</sub>) = λ sign(w), jumping from − λ to λ at w = 0), it encourages the weights to take extreme values (strongly negative, strongly positive, or exactly 0).</p>
-<p>Because the latent space is of dimension 12 and features are 8-dimensional, this leads to a Winner-Take-All dynamic where some neurons (the winners) will encode multiple features, and some others (the losers) will have their weights driven to zero by L1 regularization.</p>
-<p>This interpretation seems correct, as the configs with L1 regularization have much higher Interference scores (between 8.1 and 9.1), despite having a similar (even lower) L0 norm (between 0.42 and 0.49). Furthermore, they have a higher train MSE (between 0.012 and 0.013), suggesting that they get stuck in suboptimal local minima. Indeed, the high variance of the SAE_MSE for those configs hints that there are many local minima.</p>
-<p>This seems paradoxical, because it&#39;s often thought that L1 regularization would lead to more interpretable networks. However, in an overcomplete setting, encouraging sparsity seems to just increase polysemanticity (because there are fewer neurons to encode the same number of concepts).</p>
-<h3>Why L2 Regularization does not lead to polysemanticity</h3>
-<p>Because the gradient of the L2 norm is linear (∇(λ‖w‖<sub>2</sub><sup>2</sup>) = 2λw), it leads to a more convex-ish optimization landscape and encourages more distributed solutions.</p>
-<p>This prevents the emergence of a Winner-Take-All dynamic, as the regularization just encourages all weights to be smaller.</p>
-<p>The configs with L2 Regularization have the lowest Interference scores (between 6.4 and 7.1), as well as the lowest train MSEs (between 0.002 and 0.003) and val MSEs (between 0.005 and 0.006), showing that the network optimizes better. Additionally, the L0 norms are higher for those configs (between 0.44 and 0.49), meaning that many neurons have non-zero weights and are dedicated to only one feature. Finally, those configs show low variance across different seeds, meaning they all converge to the same basin of attraction.</p>
-<p>It is interesting to note that, in an overcomplete setting, encouraging a distributed solution seems to lead to more interpretable networks.</p>
-<p>It is interesting to note the different boundary conditions that arise in orthogonal initialization:</p>
-<p>With L2 Weight Regularization (Config #5), orthogonal init acts in synergy (eigenvalues of orthogonal matrices are 1, perfect conditioning for gradient flow), giving great results (-25.4% Interference and -83.6% Train MSE).</p>
-<p>With L1 Weight Regularization (Config #6), orthogonal init acts in antagonism (orthogonal structure distributes activations more evenly among the weights, while L1 weight reg tries to make them sparse), causing catastrophic dynamics (SAE_MSE std err of 4.62, larger than the mean of 4.17). The weights also become extremely peaked (Sparsity_W4 increased by 91%, from 0.053 in Random Init + L1 Weight Reg. (Config #1) to 0.101 in Orthogonal Init + L1 Weight Reg. (Config #6)), which destabilizes the SAE reconstruction.</p>
-<p>It is also interesting to note the different boundary conditions that arise in positive kurtosis noise:</p>
-<p>With L1 Weight Regularization (Config #3), positive kurtosis was harmful (MACS increased by 3.6% and Interference increased by 4.7%). Perhaps, the extreme activations activated multiple features (polysemantic neurons), which then became fixed due to the winner-take-all dynamics of L1.</p>
-<p>With L2 Weight Regularization (Config #8), positive kurtosis showed a marginal improvement (Interference decreased by 1.8%, compared to Config #5). Perhaps, the extreme activations helped explore more, and this helped, since L2 had the appropriate smooth regularization, unlike L1, to take advantage of it and not get locked in.</p>
-<p>This suggests that simply disrupting the training dynamics is not sufficient; it is also important to have the appropriate smooth regularization to take advantage of it.</p>
-<h2>Discussion: Implications and Limitations</h2>
-<h3>Implications for the Interpretability Research Field</h3>
-<p>My results suggest that the assumption that increasing sparsity increases interpretability may be false, at least in the case of overcomplete SAEs. I observed that L1 weight regularization, which increases sparsity, actually increases Interference (+17.9%), implying that it increases polysemanticity, while L2 weight regularization, which is denser, decreases Interference, implying that it decreases polysemanticity.</p>
-<p>Of course, I only tested overcomplete SAEs, where <code>latent_dim &gt; feature_dim</code>. It may be the case that for undercomplete SAEs, where <code>latent_dim &lt; feature_dim</code>, L1 weight regularization can be beneficial, as it can force the weights to learn certain features. It is only when there are enough latent dimensions to learn all the features, that the winner-take-all dynamics of L1 weight regularization can be pathological.</p>
-<p>How you train your network matters as much as what kind of SAE you train, and most SAE research only focuses on the latter (looking for better decompositions like TopK, JumpReLU, Gated SAEs, etc). In order to fix polysemanticity, we may need to fix how we train our models, because even the best SAEs in the world can only do so much if the model&#39;s internal representations are polysemantic.</p>
-<p>If you&#39;re trying to take action on this post and train your own interpretable model, here&#39;s a few tips:</p>
+</tbody>
+</table></div>
+<p>GELU lowers Interference in 7 of the 8 pairs and on all 10 seeds, and MACS in all 8 pairs. L2 also lowers both, but it is smaller and less consistent across seeds, and it wouldn't clearly survive correcting for the 8 tests in the table. Each of the two does less when the other is already there (L2 is -0.97 with ReLU and -0.49 with GELU, GELU is -1.18 with L1 and -0.70 with L2), though those splits only have 4 pairs each. Orthogonal init and the positive kurtosis noise can't be told apart from seed variation.</p>
+<p>My proposed explanation was that L1 can encourage winner-take-all dynamics, while L2 can encourage a more distributed representation. L2 does lower both measures here, but nothing in these runs tests the mechanism, so it is still a hypothesis.</p>
+<h2 id="problems-with-the-measures">Problems with the measures</h2>
 <ul>
-<li>Try training your network with an L2 weight decay penalty, or maybe an elastic net (L1+L2) penalty where the L2 is stronger.</li>
-<li>If you&#39;re using an L2, feel free to use orthogonal initialization, but if you&#39;re using an L1, do not use orthogonal initialization.</li>
-<li>Try using activation functions that result in smoother activations (like GELU or SiLU).</li>
-<li>If you&#39;re noticing bistability (high variance between SAEs trained with different seeds), this could be a sign of antagonistic training dynamics.</li>
+<li>The weights in Interference are indexed by SAE latent, and latent i has nothing to do with input feature i, so the weighting is arbitrary.</li>
+<li>Calibrated MACS was broken (permuting the decoder columns doesn't change the pairwise cosines) and has been dropped.</li>
+<li>L0 and the SAE's reconstruction error are computed on normalised activations but the SAE is trained on raw ones, so those are left out too.</li>
+<li>Nothing checks whether the SAE latents line up with the 8 known input features.</li>
 </ul>
-<h3>Comparison to Existing Work</h3>
-<p>Lecomte et al. 2023 predicts that L1 regularization will lead to more incidental polysemanticity due to the winner-take-all dynamics, but as far as I&#39;m aware this is the first time anyone has trained the exact same network twice, once with an L1 and once with an L2, to directly compare and quantify this effect (-17.9% Interference).</p>
-<p>Anthropic&#39;s work on SAEs (Bricken et al. 2023, Templeton et al. 2024) uses an L1 penalty, which seems at odds with my findings about fighting polysemanticity. However, they&#39;re also using more advanced SAE architectures like JumpReLUs and TopK SAEs, which may resolve the L1 regularization paradox in a different way. It&#39;d be interesting to directly compare.</p>
-<p>For this work, I only used vanilla LeakyReLU SAEs. There are a number of new SAE techniques (TopK, JumpReLU, Gated, etc) that are able to reconstruct the latent space better at the same level of sparsity. It&#39;d be interesting to see how training a network with an L2 compares to using these SAE methods.</p>
-<h3>Limitations</h3>
-<p>This is obviously a toy model, and there are a number of limitations you should be wary of:</p>
-<p>The data is synthetic and I specifically designed it to have correlated features. In a real LLM you can&#39;t just turn up the correlations knob, but this may be applicable in settings where you&#39;d expect a lot of correlated features (like the words &quot;car&quot; and &quot;road&quot;) or if the correlations appear somewhat accidentally during training.</p>
-<p>I use a lot of overcapacity in my SAEs (16 latents to represent 8 features, which is 2x overcomplete, and the hidden layer has 12 dimensions which is also larger than the 8 features). This may not be as much of an issue in practice, since when people train SAEs on LLMs they&#39;ll usually make them 4-8x more complete.</p>
-<p>It&#39;s unclear if this applies to LLMs. I would love if someone tested this! Weight decay is not L1 regularization, so that does not establish a direct connection to this toy-model comparison. Whether the proposed mechanism applies to LLMs needs a separate experiment.</p>
-<p>Some caveats: I use a somewhat silly way of decaying the importance of features (0.9<sup>i</sup>), real models probably have a more power law like distribution of feature importance; I don&#39;t look at whether the features are qualitatively better, I just use a bunch of proxies for polysemanticity (Interference, MACS); I use a vanilla SAE architecture (LeakyReLU), rather than the current state-of-the-art (TopK / JumpReLU / Gated); the metric Calibrated_MACS is pretty noisy (std 0.14 and mean ~0.5, so it&#39;s not much better than chance at telling the difference between features), I could probably improve it by sampling more than 200 permutations, but that&#39;s a lot of vectors in a 16D space, so it&#39;d need some thought as to how to do it.</p>
-<h3>Things I&#39;m not claiming</h3>
-<ul>
-<li>That L1 is bad in general, just that it seems to be in this toy overcomplete setting</li>
-<li>That this applies to LLMs, I haven&#39;t tried it there and it may or may not</li>
-<li>That we shouldn&#39;t use L1 regularization for the SAE, just the network (I do use it for the SAE)</li>
-<li>That L2 regularization is the solution to polysemanticity, just that it may be one piece of the puzzle (although as others have noted, using a modern SAE architecture may be just as important)</li>
-</ul>
-<h3>Things I am claiming:</h3>
-<ul>
-<li>That the L2/GELU configuration had lower measured Interference than the L1/ReLU configuration in this toy model</li>
-<li>That the mechanism (WTA vs distributed) seems to be in line with my theory</li>
-<li>That it&#39;s worth looking into this more on real models</li>
-</ul>
-<h3>Some ideas for further investigations</h3>
-<ul>
-<li>One idea is to use PEFT techniques to train an LLM (like Llama) on a dataset similar to the one I used here, and see if the polysemanticity of the features is different when I use L1 vs L2 regularization on the LoRA adapters. This would be a more realistic setting, and would let me investigate the effect of regularization on polysemanticity without worrying about catastrophic forgetting.</li>
-<li>Whether the combination of L2 regularization and a modern SAE architecture (like TopK or JumpReLU) is better than either alone</li>
-<li>Doing a sweep over the value of lambda for L1 and L2 regularization, to see if there&#39;s a value that minimizes polysemanticity</li>
-<li>Qualitatively comparing the features learned by the SAE when I use L1 vs L2 regularization, to see if the features are more interpretable in one case vs the other</li>
-<li>Using Anthropic&#39;s toy model to see if I can get the SAE to learn the &quot;ground truth&quot; features</li>
-</ul>
-<h3>Other things I want to explore in the longer term:</h3>
-<ul>
-<li>Does this scale to more complex data and larger networks (e.g. billion parameter models)?</li>
-<li>How does this interact with other network properties (learning rate, batch size, etc.)?</li>
-<li>Can I get the benefits of both L1 and L2 regularization by tuning the L1:L2 ratio (similar to elasticnet regularization)?</li>
-<li>How do the effects of L1/L2 regularization interact with the (probability) distribution of feature importances (in real models, feature importances are likely to be power-law distributed)?</li>
-</ul>
-<h2>Conclusion</h2>
-<p>In this post I&#39;ve explored how training conditions affect the polysemanticity of learned representations in toy models. Specifically, I observed 17.9% lower Interference in the L2/GELU configuration than in the L1/ReLU configuration (t = 2.8). This is counterintuitive because in the SAE community there&#39;s an implicit assumption that &quot;sparse = more interpretable&quot;, especially in the overcomplete setting.</p>
-<p>My proposed explanation is that L1 can encourage winner-take-all dynamics, while L2 can encourage a more distributed representation. These experiments motivate that explanation but do not isolate regularization from activation or establish a causal mechanism. Orthogonal weight initialisation synergises with L2 regularization (by keeping the representation distributed), and antagonises L1 regularization (by preventing WTA dynamics).</p>
-<p>It&#39;s unclear whether these findings generalise to real LLMs, as there are a lot of arbitrary choices I&#39;ve made in constructing the toy model (e.g. the level of overcapacity, the type of data, etc.). However, I think the mechanistic understanding I&#39;ve developed here (WTA dynamics due to L1, smooth activations due to L2, interactions between weight initialisation and regularisation, etc.) could be leveraged by future researchers to find better ways of training toy models (and maybe LLMs) to be less polysemantic.</p>
-<p>I think a combination of (1) better SAE architectures (e.g. TopK SAEs, JumpReLU activation, etc.) to decompose polysemantic representations, and (2) better model training techniques to minimise polysemanticity in the first place, are both needed to make progress in the field of mechanistic interpretability.</p>
-<p>If anyone is interested in exploring this further, all the code, data, etc. used for this post is available here: <a href="https://github.com/stanleyngugi/taming_polysemanticity">github.com/stanleyngugi/taming_polysemanticity</a>. Would love to hear any feedback on this post!</p>
-<h2>Acknowledgments</h2>
-<p>Thanks to the mechanistic interpretability community for foundational work on SAEs and toy models. This research builds directly on Lecomte et al.&#39;s incidental polysemanticity theory and Anthropic&#39;s dictionary learning approaches.</p>
+<p>Apart from that this is obviously a toy model. The data is synthetic and I specifically designed it to have correlated features. I also use a vanilla SAE architecture (LeakyReLU) rather than TopK (<a href="https://arxiv.org/abs/2406.04093">Gao et al. 2024</a>), JumpReLU or Gated (<a href="https://arxiv.org/abs/2404.16014">Rajamanoharan et al. 2024</a>) ones. It's unclear if this applies to LLMs, I haven't tried it there and it may or may not.</p>
+<h2 id="whats-still-missing">What's still missing</h2>
+<p>A sweep over the coefficient for L1 and for L2 hasn't been done, so the L2 result is for one setting of each. Also the SAE latents haven't been compared with the true input features directly, which the toy setup would allow.</p>
+<h2 id="references">References</h2>
+<p>Gao, L., la Tour, T. D., Tillman, H., Goh, G., Troll, R., Radford, A., Sutskever, I., Leike, J., &amp; Wu, J. (2024). Scaling and evaluating sparse autoencoders. arXiv preprint arXiv:2406.04093.</p>
+<p>Lecomte, V., Thaman, K., Schaeffer, R., Bashkansky, N., Chow, T., &amp; Koyejo, S. (2023). What Causes Polysemanticity? An Alternative Origin Story of Mixed Selectivity from Incidental Causes. arXiv preprint arXiv:2312.03096.</p>
+<p>Rajamanoharan, S., Conmy, A., Smith, L., Lieberum, T., Varma, V., Kramár, J., Shah, R., &amp; Nanda, N. (2024). Improving Dictionary Learning with Gated Sparse Autoencoders. arXiv preprint arXiv:2404.16014.</p>
 
-
-                <h2>References</h2>
-
-                <p>Bereska, L., &amp; Gavves, E. (2024). Mechanistic Interpretability for AI Safety — A Review. Transactions on Machine Learning Research.</p>
-
-                <p>Bricken, T., Templeton, A., Batson, J., Chen, B., Jermyn, A., Conerly, T., Turner, N., Anil, C., Denison, C., Askell, A., Lasenby, R., Wu, Y., Kravec, S., Schiefer, N., Maxwell, T., Joseph, N., Hatfield-Dodds, Z., Tamkin, A., Nguyen, K., McLean, B., Burke, J. E., Hume, T., Carter, S., Henighan, T., &amp; Olah, C. (2023). Towards Monosemanticity: Decomposing Language Models With Dictionary Learning. Transformer Circuits Thread. <a href="https://transformer-circuits.pub/2023/monosemantic-features">https://transformer-circuits.pub/2023/monosemantic-features</a></p>
-
-                <p>Gao, L., Biderman, S., Gururangan, S., Weber, L., Jennings, J., Dey, B., Sutherland, D. J., Bisk, Y., Schoelkopf, R., Hooker, S., Smith, N. A., &amp; Smith, D. (2024). Scaling and evaluating sparse autoencoders. arXiv preprint arXiv:2406.04093.</p>
-
-                <p>Lecomte, V., Thaman, K., Schaeffer, R., Bashkansky, N., Chow, T., &amp; Koyejo, S. (2023). What Causes Polysemanticity? An Alternative Origin Story of Mixed Selectivity in Neural Networks. arXiv preprint arXiv:2312.03096.</p>
-
-                <p>Rajamanoharan, S., Conmy, A., Smith, L., Lieberum, T., Varma, V., Kramár, J., Shah, R., &amp; Nanda, N. (2024). Improving Dictionary Learning with Gated Sparse Autoencoders. arXiv preprint arXiv:2404.16014.</p>
-
-                <p>Saxe, A. M., McClelland, J. L., &amp; Ganguli, S. (2014). Exact solutions to the nonlinear dynamics of learning in deep linear neural networks. International Conference on Learning Representations (ICLR).</p>
-
-                <p>Templeton, A., Conerly, T., Marcus, J., Lindsey, J., Bricken, T., Chen, B., Pearce, A., Citro, C., Ameisen, E., Jones, A., Cunningham, H., Turner, N. L., McDougall, C., MacDiarmid, M., Freeman, C. D., Sumers, T. R., Rees, E., Batson, B., Jermyn, A., Carter, S., Olah, C., &amp; Henighan, T. (2024). Scaling Monosemanticity: Extracting Interpretable Features from Claude 3 Sonnet. Anthropic. <a href="https://www.anthropic.com/research/scaling-monosemanticity">https://www.anthropic.com/research/scaling-monosemanticity</a></p>
-
-                <hr style="margin: 48px 0;">
-
-                <h2>Appendix: Technical Details</h2>
-
-                <h3>Hyperparameters</h3>
-
-                <p><strong>Network training:</strong></p>
-
-                <ul>
-                    <li>Architecture: [8 → 12 → 12 → 12 → 8]</li>
-                    <li>Optimizer: Adam (lr=1e-3, betas=(0.9, 0.999))</li>
-                    <li>L1 lambda: weight_only, manual sum(abs(weights))</li>
-                    <li>L2 lambda: weight_decay=1e-4</li>
-                    <li>Noise injection: hidden layer, sigma=0.1</li>
-                    <li>Epochs: 2000</li>
-                    <li>Batch size: 64</li>
-                </ul>
-
-                <p><strong>SAE training:</strong></p>
-
-                <ul>
-                    <li>Architecture: [12 → 16 → 12]</li>
-                    <li>Activation: LeakyReLU(0.01)</li>
-                    <li>L1 lambda: 1e-4 on latent activations</li>
-                    <li>Optimizer: Adam (lr=1e-3)</li>
-                    <li>Epochs: 1000</li>
-                    <li>Reconstruction loss: MSE</li>
-                </ul>
-
-                <p><strong>Data generation:</strong></p>
-
-                <ul>
-                    <li>Features: 8, grouped [0-2], [3-4], [5-7]</li>
-                    <li>Correlations: base_strength ∈ [0.5, 1.0]</li>
-                    <li>Sparsity: 50% active per sample</li>
-                    <li>Samples: 1024 train, 256 val</li>
-                    <li>Target: non-linear combinations with importance decay 0.9^i</li>
-                </ul>
-
-                <p style="margin-top: 40px;">
-                    <em>If you build on this, I'd love to hear about it —
-                    sngugi.research@gmail.com.</em>
-                </p>
-
-                <div class="cite-box">
-                    <div class="cite-label">Cite this post</div>
-                    <pre><code>@misc{ngugi2025taming,
-  title        = {Taming Incidental Polysemanticity in Toy Models: How Network Training Choices Affect Feature Entanglement},
-  author       = {Ngugi, Stanley},
-  year         = {2025},
-  howpublished = {\url{https://stanleyngugi.netlify.app/posts/taming_polysemanticity}},
-  note         = {Code: \url{https://github.com/stanleyngugi/taming_polysemanticity}}
-}</code></pre>
-                </div>
-            </article>
+<div class="cite-box"><div class="cite-label">Cite this post</div>
+<p><a href="/citations/taming_polysemanticity.bib" download>Download BibTeX</a></p>
+<pre><code>@misc{ngugi2025tamingpolysemanticity,
+  title = {Training choices and incidental polysemanticity in a toy model},
+  author = {Ngugi, Stanley},
+  year = {2025},
+  month = {oct},
+  url = {https://stanleyngugi.netlify.app/posts/taming_polysemanticity},
+  note = {Code: https://github.com/stanleyngugi/taming_polysemanticity}
+}
+</code></pre></div>
+</article>
         </main>
 
         <footer>
-            © 2026 Stanley Ngugi · <a href="https://github.com/stanleyngugi/taming_polysemanticity">code</a>
+            © 2026 Stanley Ngugi
         </footer>
     </div>
 

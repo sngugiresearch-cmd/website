@@ -1,14 +1,26 @@
 {
-  "01-tactic-cfg.md": {
-    "sha256": "784be1f075bd938990574512e5b4a83873f41af2c353b34be1c8a614b762808c",
-    "output": "posts/2026-08-22-lean-tactic-language-cfg.html",
-    "title": "Building a Grammar for AI-Generated Mathematical Proof Steps",
-    "reading_minutes": 19
+  "formally-verified-c.md": {
+    "sha256": "f4cb2b27883436a829d81739ae73eed3f26cc80450a6e913b74cc9d41bbffdbe",
+    "output": "posts/formally-verified-c.html",
+    "title": "An RL Environment Where C Code Has to Be Proved, Not Just Tested",
+    "reading_minutes": 9
   },
-  "02-constrained-decoding.md": {
-    "sha256": "9a457af5d4043329de622ae0ccb5e85cf5eeb99459fa482dedddd4366fc129ca",
+  "mathcheck-rl.md": {
+    "sha256": "f197dce7ef1bee9d6d40d37f9885255e065a938da90e9abb3d08571ae51e847f",
+    "output": "posts/mathcheck-rl.html",
+    "title": "Grading Mathematical Answers Without Answer Keys",
+    "reading_minutes": 13
+  },
+  "2026-08-22-grammar-constrained-decoding-lean.md": {
+    "sha256": "c39aa8599c88e0509c5f15fc7a129436134bb072069546f35d3a0de386b4ed2e",
     "output": "posts/2026-08-22-grammar-constrained-decoding-lean.html",
-    "title": "How a Grammar Changes AI-Generated Mathematical Proof Steps",
-    "reading_minutes": 26
+    "title": "What a Grammar Does to AI-Generated Lean Proof Steps",
+    "reading_minutes": 12
+  },
+  "taming_polysemanticity.md": {
+    "sha256": "80d40307abde61ec19de11dde8a6f4c819659dc55a44649ac7db46592e6fcdcf",
+    "output": "posts/taming_polysemanticity.html",
+    "title": "Training choices and incidental polysemanticity in a toy model",
+    "reading_minutes": 8
   }
 }

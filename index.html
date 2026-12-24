@@ -51,31 +51,23 @@
                 <h2 class="block-title">Writing</h2>
                 <a href="/posts/formally-verified-c" class="entry">
                     <span class="entry-title">An RL Environment Where C Code Has to Be Proved, Not Just Tested</span>
-                    <div class="entry-desc">An RL environment where models write C functions and reward comes from proving that the code satisfies a fixed specification, rather than from passing a test suite. It is currently a public alpha, with 64 tasks and a Frama-C judge that runs in a container.</div>
+                    <div class="entry-desc">An RL environment where the model writes C against a fixed ACSL contract and the reward comes from Frama-C proving it, with 64 small tasks so far (and a reward that can still be gamed, which is explained near the top).</div>
                 </a>
                 <a href="/posts/mathcheck-rl" class="entry">
                     <span class="entry-title">Grading Mathematical Answers Without Answer Keys</span>
-                    <div class="entry-desc">A math RL environment for bounded integer problems that does not store expected answers. Models return an integer or a complete finite certificate, and reward comes from checking that submission against the full encoded problem.</div>
-                </a>
-                <a href="/posts/mathcheck-engine" class="entry">
-                    <span class="entry-title">Building a Lean-Backed Verifier for Bounded Mathematical Answers</span>
-                    <div class="entry-desc">A verification engine for bounded integer problems. It turns a problem specification and candidate answer into executable Lean code, checks the entire finite domain, and gives a definitive result without requiring a proof from the model.</div>
+                    <div class="entry-desc">An RL environment for maths where the reward comes from checking the model's answer against the problem's specification in Lean, not against a stored answer.</div>
                 </a>
                 <a href="/posts/2026-08-22-grammar-constrained-decoding-lean" class="entry">
-                    <span class="entry-title">How a Grammar Changes AI-Generated Mathematical Proof Steps</span>
-                    <div class="entry-desc">A study of how grammar masking keeps language-model generations inside the shape of Lean tactics, preventing malformed proof steps without confusing valid syntax with proof correctness.</div>
-                </a>
-                <a href="/posts/2026-08-22-lean-tactic-language-cfg" class="entry">
-                    <span class="entry-title">Building a Grammar for AI-Generated Mathematical Proof Steps</span>
-                    <div class="entry-desc">A practical study of Lean&#x27;s tactic language: extracting tactic forms from real proofs, designing a grammar around them, and stress-testing what the grammar accepts and rejects.</div>
+                    <span class="entry-title">What a Grammar Does to AI-Generated Lean Proof Steps</span>
+                    <div class="entry-desc">A small grammar for Lean proof steps, built from Mathlib, takes Qwen from 420/640 to 640/640 accepted first lines, but it also accepts English sentences.</div>
                 </a>
             </section>
 
             <section class="block" id="earlier-research">
                 <h2 class="block-title">Earlier research</h2>
                 <a href="/posts/taming_polysemanticity" class="entry">
-                    <span class="entry-title">Taming Incidental Polysemanticity in Toy Models</span>
-                    <div class="entry-desc">How training choices shape feature entanglement in overcomplete toy networks, using sparse autoencoders to compare the representations learned across different configurations and random seeds.</div>
+                    <span class="entry-title">Training choices and incidental polysemanticity in a toy model</span>
+                    <div class="entry-desc">I trained a small MLP under all 16 combinations of init, noise, regularisation and activation to see how they change what an SAE finds in it, and GELU made the biggest difference with L2 a smaller and less certain one.</div>
                 </a>
                 <a href="https://arxiv.org/abs/2508.07075" class="entry">
                     <span class="entry-title">Surgical Knowledge Rewrite in Compact LLMs: An 'Unlearn-then-Learn' Strategy with (IA)³ for Localized Factual Modulation and Catastrophic Forgetting Mitigation</span>

@@ -10,61 +10,26 @@ License), in one 640px column. Monospace is only for code and blue is only for
 links. Colours follow the system theme, and the header button overrides it.
 All styles are in `styles.css`; new posts start from `posts/_template.html`.
 
-## Current research articles
+## Articles
 
-`content/mathcheck-engine.md` and `content/mathcheck-rl.md` are copies of their
-canonical GitHub articles. `content/formally-verified-c.md` is the author's
-website editorial revision of the companion repository article.
-`content/research-posts-manifest.json` records source locations and local hashes;
-a hash verifies the committed website input, not equivalence to a remote file.
-To update them, review and update the committed sources, then run
-`python3 tools/build_mathcheck_posts.py` (Pandoc 3 is required). The renderer
-creates a distinct page and BibTeX file for each article, repairs repo-relative
-evidence links, renders formulas with native MathML, and links companion posts
-together. It synchronizes homepage titles, RSS titles and
-descriptions, and sitemap revision dates without changing RSS GUIDs or original
-publication dates. The GitHub articles remain
-available until the website pages are live; only then replace the repository
-articles with pointers if desired.
-
-Visible post headers and homepage cards have no publication dates. Metadata and
-RSS use September 12, 2026 for the MathCheck articles and September 13, 2026
-for Formally Verified C, matching their public GitHub publication/release dates;
-the website does not backdate unrelated work.
-
-## Editing the two CFG articles
-
-Their canonical Markdown and figure generator live in the sibling
-`ai-proof-grammars` repository, under `articles/` and `analysis/figures.py`.
-This website keeps author-edited revisions in `content/` and generated HTML in
-`posts/`. These revisions preserve the measurements and evidence links while
-using the author's website voice. To explicitly replace them with companion
-sources, then rebuild:
+Each article is a Markdown file in `content/`, named after its URL. The title is
+the first line. Descriptions, dates and code links are at the top of
+`tools/build_posts.py`. To change an article, edit its Markdown and run:
 
 ```bash
-python3.12 -m venv .venv
-. .venv/bin/activate
-pip install -r requirements-build.txt
-python tools/build_cfg_posts.py --source ../ai-proof-grammars
-python tools/check_cfg_posts.py
+python3 tools/build_posts.py
+python3 tools/check_posts.py
 ```
 
-To render the committed website sources without a companion checkout:
+The build needs Pandoc 3. It writes the page, its BibTeX file and
+`content/manifest.json`, and updates the homepage, RSS and sitemap. Update the
+article's `modified` date when the content changes. A new article also needs an
+entry in `index.html`, `rss.xml` and `sitemap.xml`, copied from an existing one.
 
-```bash
-python tools/build_cfg_posts.py
-python tools/check_cfg_posts.py
-```
-
-The build updates article HTML, homepage entries, RSS descriptions, sitemap dates,
-and citation metadata. `content/manifest.json` records source hashes. SVG assets
-are copied from the companion project, where their numerical inputs and generation
-instructions are documented. Python 3.12 is required for the build script.
-
-Original August 22 posts remain in `archive/revisions/`, with a visible revision
-notice and `noindex` metadata. The existing public article URLs and original
-publication dates are preserved. Review changes on a branch before merging into
-the deployment branch.
+The two grammar articles were merged in December 2026, and so were the MathCheck
+RL and Engine articles. The old addresses redirect. The original August 22
+grammar posts stay in `archive/revisions/` with a revision notice and `noindex`.
+Their figures come from `analysis/figures.py` in `ai-proof-grammars`.
 
 ## Publication dates
 
@@ -73,11 +38,6 @@ the work rather than publishing cadence. RSS, citation metadata, sitemap records
 and article history retain the real publication and revision dates. Revisions use
 an accurate `dateModified`; original publication dates are never backdated or
 redistributed for presentation.
-
-## Checks
-
-Run `python3 tools/check_cfg_posts.py` after either renderer; the checker covers
-all five Markdown hashes and all eight active pages.
 
 ## Search visibility
 
@@ -97,9 +57,8 @@ crawlable so search engines can read that instruction; a robots.txt crawl block
 would prevent them from seeing it.
 
 After deployment, open Google Search Console for this site's URL-prefix
-property, submit `sitemap.xml`, and inspect the homepage, `/cv`, and the six
-current articles. Request indexing for the current homepage and three new
-project articles first. Check the live redirects for `/research` and `/posts`,
+property, submit `sitemap.xml`, and inspect the homepage, `/cv`, and the four
+articles. Check the live redirects for `/research` and `/posts`,
 and confirm an archived revision returns the noindex header. Keep the existing
 Google verification file. Source changes cannot submit indexing requests on
 their own, and search engines choose when to refresh snippets.
